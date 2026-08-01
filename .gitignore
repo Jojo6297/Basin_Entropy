@@ -1,0 +1,54 @@
+# ===== SECRETS =====
+.env
+config.R
+config.py
+*.key
+*.pem
+credentials*
+
+# ===== DATA FILES (likely sensitive) =====
+*.csv
+*.ipynb
+*.tsv
+*.txt
+*.xlsx
+*.RData
+*.rds
+*.h5
+
+# ===== RESULTS (reproducible from code) =====
+networks/
+attractors/
+entropy_results/
+functions/
+
+# ===== R SPECIFIC =====
+.Rhistory
+.Rapp.history
+.RData
+.Ruserdata
+*.Rproj.user/
+
+# ===== PYTHON SPECIFIC =====
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# ===== SYSTEM FILES =====
+.DS_Store           # Mac
+Thumbs.db           # Windows
+desktop.ini
+*.log
+
+# ===== LARGE FILES =====
+*.zip
+*.tar.gz
+*.gz
+*.bam
+*.fastq
+*.fasta

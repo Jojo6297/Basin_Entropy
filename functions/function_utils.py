@@ -1,0 +1,265 @@
+import random
+import numpy as np
+import pandas as pd
+import networkx as nx
+from collections import Counter
+from itertools import *
+from scipy.stats import pearsonr, spearmanr
+from typing import List, Literal
+
+
+class base_functions:
+    """
+    Description: Basic functions used in the script.
+
+    Parameters:
+        n_species (int): Number of nodes/species to initialize the network.
+    """
+
+    def __init__(self, n_species:int, tot_edges:int, ba_edge:int=None):
+        self.n_species = n_species
+        self.ba_edge = ba_edge
+        self.tot_edges = tot_edges
+
+    # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    def generate_initial_conditions(self, num_vectors:int=5000) -> pd.DataFrame:
+        """
+        Description: If size of the network <= 16, creates all possible binary vectors of length <n_species> 
+            else creates <num_vectors> binary vectors of length <n_species>.
+
+        Parameters:
+            num_vectors (int): number of unique initial vectors  if n_species > 16 (default: 5000).
+
+        Returns:
+            pd.DataFrame: DataFrame of shape (n_species, 2^(n_species) or num_vectors) where each column is a binary vector representing initial conditions.
+        """
+        if self.n_species <= 16:
+            df1 = pd.DataFrame(product([0,1],repeat=self.n_species), columns= range(self.n_species)).T
+            #df1 = df1.loc[:,1:]
+            df1.columns = range(df1.shape[1])
+            return df1
+
+        else:
+            seen = set()
+            max_attempts = num_vectors * 10
+            attempts = 0
+            while len(seen) < num_vectors:
+                if attempts >= max_attempts:
+                    raise RuntimeError(f"Could not generate {num_vectors} unique vectors after {max_attempts} attempts. Try reducing num_vectors or n_species.")
+                vec = tuple(random.choices([0, 1], k=self.n_species))
+                seen.add(vec)
+                attempts += 1
+
+            return pd.DataFrame(sorted(list(seen)), columns= range(self.n_species)).T
+
+    # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    def generate_initial_network(self, net_type:Literal["ER", "BA"]="ER") -> np.array:
+        """
+        Description: Generate a network (Erdos-Renyi or Barabasi-Albert) for a given number of nodes and edges.
+
+        Parameters:
+            net_type (str): Type of network to create.
+                            Possible options: {"BA", "ER"}
+                            default: "ER"
+
+        Returns:
+            np.array: Network adjacency matrix
+        """
+        while True:
+            # Barabasi Albert
+            if net_type == 'BA':
+                G = nx.barabasi_albert_graph(self.n_species, m=self.ba_edge) #, seed = seed1)
+                if nx.is_connected(G) == True:
+                    break
+                else:
+                    print('Unconnected network generated, trying to create a connected BA graph...')
+                    continue
+
+            # Erdos Renyi
+            else:
+                G = nx.gnm_random_graph(self.n_species, self.tot_edges, directed=False) #, seed = seed1)
+                if nx.is_connected(G) == True:
+                    break
+                else:
+                    print('Unconnected network generated, trying to create a connected ER graph...')
+                    continue
+        adj = nx.to_numpy_array(G)
+
+        return adj
+    
+    # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    def find_attractor_state(self, netw_interaction_mat:pd.DataFrame, initial_state:pd.Series) -> list:
+        """
+        Description: Find attarctor from an initial Boolean state of the network.
+
+        Parameters:
+            netw_interaction_mat (pd.DataFrame): Interaction matrix of the undirected signed network (contains: 0,1,-1).
+            initial_state (pd.series): Boolean initial state.
+
+        Returns:
+            list: Attractor state (asymptotic or first cyclic) for the given initial state.
+        """
+        store_states = []
+        while True:
+            new_state = [None]*len(initial_state)
+            product_state = np.dot(netw_interaction_mat, initial_state)
+            initial_state = list(initial_state)
+            store_states.append(initial_state)
+
+            new_state = [1 if product_state[i] > 0
+                            else initial_state[i] if product_state[i] == 0
+                                else 0 for i in range(self.n_species)]
+
+            # Asymptotic attractor
+            if initial_state == new_state:
+                break
+
+            # First cyclic attractor
+            elif new_state in store_states:
+                break
+
+            # Continue
+            else:
+                initial_state = new_state
+
+        return (new_state)
+
+    # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    def generate_attractors(self, initial_states_df:pd.DataFrame, netw_interaction_mat:pd.DataFrame) -> list:
+        """
+        Description: Find attarctor from an initial Boolean state of the network.
+
+        Parameters:
+            initial_states_df (pd.DataFrame): Dataframe with Boolean initial states.
+            netw_interaction_mat (pd.DataFrame): Interaction matrix of the undirected signed network (contains: 0,1,-1).
+
+        Returns:
+            list: list of attractors for chosen initial states
+        """
+        store_attractors = []
+
+        for col in initial_states_df.columns:
+            one_state = initial_states_df[col]
+            attractor_state = self.find_attractor_state(netw_interaction_mat, one_state)
+            store_attractors.append(attractor_state)
+
+        return (store_attractors)
+
+    # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    def calculate_basin_entropy(self, attractor_list:list) -> float:
+        """
+        Description: 
+
+        Parameters:
+            attractor_list (list): List of attractors for which basin entropy needs to be calculated.
+
+        Returns:
+            float: Basin entropy
+        """
+        unique_attractors = Counter([tuple(i) for i in attractor_list])
+        basin_sorted_unique_attractors = {k:v for k,v in sorted(unique_attractors.items(), key=lambda x:x[1], reverse=True)}
+        Attractor_info = pd.DataFrame(basin_sorted_unique_attractors.items(), columns = ['Attractor', 'Basin Size'])
+        Attractor_info['Basin Weight'] = Attractor_info['Basin Size'] / len(attractor_list)
+        entropy = -np.sum(Attractor_info['Basin Weight']*np.log(Attractor_info['Basin Weight']))
+        return entropy
+
+
+        
+class extra_functions:
+    """
+    Description: Extra functions used in the script.
+    """
+
+    def __init__(self):
+        pass
+
+    def remove_duplicate_dataframes(self, df_list) -> list:
+        seen = set()
+        unique_dfs = []
+
+        for df in df_list:
+            # Convert to a hashable representation: bytes of the DataFrame
+            df_hash = pd.util.hash_pandas_object(df, index=True).values.tobytes()
+            
+            if df_hash not in seen:
+                seen.add(df_hash)
+                unique_dfs.append(df)
+
+        return unique_dfs
+
+
+    # Finding Jaccard index
+    def Jaccard(self, li1, li2) -> float:
+        ''' takes lists of tuples and returns Jaccard index of the two lists'''
+        intersection = set.intersection(set(li1), set(li2))
+        union = set.union(set(li1), set(li2))
+        if len(union) == 0:
+            return 1
+        else:
+            return(len(intersection)/len(union))
+
+
+    def sig_correlation(self, x:list, y:list) -> float:
+        '''takes two lists, finds pearson and spearman correlation and keep the highest significant correlation of the two'''
+        pear = pearsonr(x, y)
+        spear = spearmanr(x, y)
+
+        if pear.pvalue >= 0.05 or spear.pvalue >= 0.05:
+            corr = np.nan
+        elif (pear.pvalue < 0.05 and spear.pvalue < 0.05) and (pear.statistic < 0 and spear.statistic < 0):
+            corr = min(pear.statistic, spear.statistic)
+        else:
+            corr = max(pear.statistic, spear.statistic)
+
+        return corr
+    
+
+    def sig_correlation_of_dfs(self, df1, df2) -> float:
+        '''takes two pandas dataframes, finds pearson and spearman correlation and keep the highest significant correlation of the two'''
+        flat_df1 = df1.values.flatten()
+        flat_df1 = [flat_df1[i] for i in range(len(flat_df1)) if i not in range(0,len(flat_df1),df1.shape[0]+1)]
+        flat_df2 = df2.values.flatten()
+        flat_df2 = [flat_df2[i] for i in range(len(flat_df2)) if i not in range(0,len(flat_df2),df2.shape[0]+1)]
+
+        return self.sig_correlation(flat_df1, flat_df2)
+
+    def zigzag_sort(self, lst) -> list:
+        ''' sorts the list [a,b,c,d,e,f,g] to [a,g,b,f,c,e,d] '''
+        result = []
+        left, right = 0, len(lst) - 1
+        
+        while left <= right:
+            if left == right:
+                result.append(lst[left])
+            else:
+                result.append(lst[left])
+                result.append(lst[right])
+            left += 1
+            right -= 1
+        
+        return result
+    
+
+    def convert_unsigned_network_to_edgelist(self, unsigned_adj:np.array) -> tuple:
+        ''' Inputs the adjacency matrix of an unsigned network and outputs a tuple of upper triangle of the adjacency and 
+            a list of undirected edges of the network'''
+        Adj_upper = pd.DataFrame(np.triu(unsigned_adj, k = 0))
+        mask = (Adj_upper == 1)
+        stacked = mask.stack()
+        index_list = stacked[stacked].index.tolist()
+
+        return (Adj_upper, index_list)
+    
+
+    def convert_signed_network_to_edgelist(self, signed_adj:np.array) -> tuple:
+        ''' Inputs the adjacency matrix of a signed network and outputs a tuple of lists of positive and negative 
+            undirected edges of the network'''
+        Adj_upper = pd.DataFrame(np.triu(signed_adj, k = 0))
+        pos_mask = (Adj_upper == 1)
+        neg_mask = (Adj_upper == -1)
+        pos_stacked = pos_mask.stack()
+        neg_stacked = neg_mask.stack()
+        pos_index = pos_stacked[pos_stacked].index.tolist()
+        neg_index = neg_stacked[neg_stacked].index.tolist()
+        return (pos_index, neg_index)

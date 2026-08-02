@@ -9,7 +9,6 @@ from pathlib import Path
 from functions.function_utils import base_functions, extra_functions
 from config import NETWORK_DIR, ATTRACTOR_DIR
 
-
 os.makedirs(ATTRACTOR_DIR, exist_ok=True)
 
 ## The script runs only for one instance -> Exp_num=0. 

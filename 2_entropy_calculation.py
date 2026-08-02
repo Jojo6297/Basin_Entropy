@@ -1,0 +1,53 @@
+import networkx as nx
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from natsort import natsorted
+import sys
+import os
+from glob import glob
+from pathlib import Path
+from collections import Counter
+import random
+import seaborn as sns
+
+from functions.function_utils import base_functions, extra_functions
+from config import ATTRACTOR_DIR, ENTROPY_RESULTS_DIR
+
+os.makedirs(ENTROPY_RESULTS_DIR, exist_ok=True)
+
+n_species = 16
+
+bf_ = base_functions(n_species=n_species, tot_edges=None)
+ef_ = extra_functions()
+
+network_types = ['ER', 'BA', 'WS', 'Regular', 'SBM', 'Spatial_RGG', 'Core_Periphery']
+
+## The script runs only for one instance -> network_num=0 => network_type=ER
+## This can be either converted to a loop from 0 to 6,
+## or the script can be run parallely with <network_num> as an input argument.
+network_num = 0 #sys.argv[1]
+network_type = network_types[network_num]
+
+files = natsorted(glob(ATTRACTOR_DIR+f'/Exp*_Attractors_N.{network_type}*.csv'))
+name_dfs = {Path(f).name.split('_')[0]:pd.read_csv(f, index_col=0) for f in files}
+
+entropy_df = pd.DataFrame(columns = [2**16, 2**14, 2**10, 2**6, 2**4], index= [f'Exp{i}' for i in range(500)])
+for name, df in name_dfs.items():
+    entropy_dict = {}
+    final_attractors = df.to_numpy().tolist()
+    entropy_dict[2**16] = bf_.calculate_basin_entropy(final_attractors)
+
+    for k_ in (2**14, 2**10, 2**6, 2**4):
+        random_indices = random.sample(population=range(len(final_attractors)), k = k_)
+        random_attractors = [final_attractors[i] for i in random_indices]
+        entropy_dict[k_] = bf_.calculate_basin_entropy(random_attractors)
+
+    entropy_df.loc[name,:] = list(entropy_dict.values())
+
+entropy_df.to_csv(ENTROPY_RESULTS_DIR+f'/{network_type}_entropy_df.csv')
+
+sns.heatmap(entropy_df.apply(pd.to_numeric))
+plt.title(f'{network_type}')
+plt.savefig(ENTROPY_RESULTS_DIR+f'/{network_type}_entropy_df.png', dpi=200, bbox_inches='tight')
+plt.close()

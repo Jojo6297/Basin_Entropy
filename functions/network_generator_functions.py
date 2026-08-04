@@ -4,7 +4,6 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-
 # =========================================================
 # CLASS 1: NETWORK GENERATION
 # =========================================================

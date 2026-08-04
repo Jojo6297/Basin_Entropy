@@ -1,12 +1,9 @@
-import networkx as nx
-import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 import sys
 import os
 from glob import glob
 from pathlib import Path
-from functions.function_utils import base_functions, extra_functions
+from functions.function_utils import BaseFunctions, ExtraFunctions
 from config import NETWORK_DIR, ATTRACTOR_DIR
 
 os.makedirs(ATTRACTOR_DIR, exist_ok=True)
@@ -17,8 +14,8 @@ os.makedirs(ATTRACTOR_DIR, exist_ok=True)
 Exp_num = 0 #sys.argv[1]
 n_species = 16
 
-bf_ = base_functions(n_species=n_species, tot_edges=None)
-ef_ = extra_functions()
+bf_ = BaseFunctions(n_species=n_species, tot_edges=None)
+ef_ = ExtraFunctions()
 
 network_type = ['ER', 'BA', 'WS', 'Regular', 'SBM', 'Spatial_RGG', 'Core_Periphery']
 

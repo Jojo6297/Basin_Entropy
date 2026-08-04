@@ -8,7 +8,7 @@ from scipy.stats import pearsonr, spearmanr
 from typing import List, Literal
 
 
-class base_functions:
+class BaseFunctions:
     """
     Description: Basic functions used in the script.
 
@@ -166,7 +166,7 @@ class base_functions:
 
 
         
-class extra_functions:
+class ExtraFunctions:
     """
     Description: Extra functions used in the script.
     """

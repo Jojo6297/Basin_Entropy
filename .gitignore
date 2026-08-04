@@ -20,6 +20,7 @@ credentials*
 networks/
 attractors/
 entropy_results/
+applications/
 
 # ===== R SPECIFIC =====
 .Rhistory

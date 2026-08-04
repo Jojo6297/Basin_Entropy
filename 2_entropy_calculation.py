@@ -1,5 +1,3 @@
-import networkx as nx
-import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from natsort import natsorted
@@ -7,19 +5,18 @@ import sys
 import os
 from glob import glob
 from pathlib import Path
-from collections import Counter
 import random
 import seaborn as sns
 
-from functions.function_utils import base_functions, extra_functions
+from functions.function_utils import BaseFunctions, ExtraFunctions
 from config import ATTRACTOR_DIR, ENTROPY_RESULTS_DIR
 
 os.makedirs(ENTROPY_RESULTS_DIR, exist_ok=True)
 
 n_species = 16
 
-bf_ = base_functions(n_species=n_species, tot_edges=None)
-ef_ = extra_functions()
+bf_ = BaseFunctions(n_species=n_species, tot_edges=None)
+ef_ = ExtraFunctions()
 
 network_types = ['ER', 'BA', 'WS', 'Regular', 'SBM', 'Spatial_RGG', 'Core_Periphery']
 

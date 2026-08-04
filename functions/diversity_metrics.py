@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 import math
+import itertools
 
 
 class DiversityMetricsCalculator:
@@ -173,20 +174,24 @@ class DiversityMetricsCalculator:
 
         bSOR = numerator / sum_Si
 
-        # A = minimum pairwise shared species count (Baselga 2010, eq. 9)
-        min_shared = float("inf")
-        for i in range(n):
-            for j in range(i + 1, n):
-                shared = int((pa[samples[i]] & pa[samples[j]]).sum())
-                if shared < min_shared:
-                    min_shared = shared
+        # --- pairwise turnover components ---
+        sum_min_bc = 0
+        sum_min_bc_plus_a = 0
 
-        if min_shared == float("inf"):
-            min_shared = 0
+        for i, j in itertools.combinations(samples, 2):
+            si = pa[i]
+            sj = pa[j]
 
-        denom_sim = numerator + min_shared
-        bSIM = numerator / denom_sim if denom_sim > 0 else float("nan")
-        
-        bNES = bSOR - bSIM if not math.isnan(bSIM) else float("nan")
+            a = np.sum((si == 1) & (sj == 1))  # shared
+            b = np.sum((si == 1) & (sj == 0))  # unique to i
+            c = np.sum((si == 0) & (sj == 1))  # unique to j
+
+            min_bc = min(b, c)
+
+            sum_min_bc += min_bc
+            sum_min_bc_plus_a += (min_bc + a)
+
+        bSIM = sum_min_bc / sum_min_bc_plus_a if sum_min_bc_plus_a > 0 else np.nan
+        bNES = bSOR - bSIM if not np.isnan(bSIM) else np.nan
 
         return {"bSOR": round(bSOR, 6), "bSIM": round(bSIM, 6), "bNES": round(bNES, 6)}

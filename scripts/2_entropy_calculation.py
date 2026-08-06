@@ -8,6 +8,9 @@ from pathlib import Path
 import random
 import seaborn as sns
 
+# Parent directory
+sys.path.append(str(Path(os.getcwd()).parent))
+
 from functions.function_utils import BaseFunctions, ExtraFunctions
 from config import ATTRACTOR_DIR, ENTROPY_RESULTS_DIR
 

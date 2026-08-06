@@ -8,6 +8,9 @@ from scipy.stats import pearsonr, spearmanr
 import seaborn as sns
 import os
 
+# Parent directory
+sys.path.append(str(Path(os.getcwd()).parent))
+
 from functions.function_utils import BaseFunctions, ExtraFunctions
 from config import NETWORK_DIR, ATTRACTOR_DIR, ENTROPY_RESULTS_DIR
 

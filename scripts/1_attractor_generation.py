@@ -2,7 +2,12 @@ import pandas as pd
 import sys
 import os
 from glob import glob
+
 from pathlib import Path
+
+# Parent directory
+sys.path.append(str(Path(os.getcwd()).parent))
+
 from functions.function_utils import BaseFunctions, ExtraFunctions
 from config import NETWORK_DIR, ATTRACTOR_DIR
 

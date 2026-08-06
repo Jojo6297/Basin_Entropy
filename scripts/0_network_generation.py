@@ -4,6 +4,11 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import sys
 import os
+from pathlib import Path
+
+# Parent directory
+sys.path.append(str(Path(os.getcwd()).parent))
+
 from functions.network_generator_functions import SignedNetworkGenerator, NetworkAnalyzer
 from config import NETWORK_DIR
 

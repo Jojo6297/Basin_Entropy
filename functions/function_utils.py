@@ -161,8 +161,13 @@ class BaseFunctions:
         basin_sorted_unique_attractors = {k:v for k,v in sorted(unique_attractors.items(), key=lambda x:x[1], reverse=True)}
         Attractor_info = pd.DataFrame(basin_sorted_unique_attractors.items(), columns = ['Attractor', 'Basin Size'])
         Attractor_info['Basin Weight'] = Attractor_info['Basin Size'] / len(attractor_list)
-        entropy = -np.sum(Attractor_info['Basin Weight']*np.log(Attractor_info['Basin Weight']))
-        return entropy
+
+        if Attractor_info.shape[0] > 1:
+            basin_entropy = (-np.sum(Attractor_info['Basin Weight'] * np.log(Attractor_info['Basin Weight']))) / (np.log(Attractor_info.shape[0]))
+        else:
+            basin_entropy = 0
+
+        return basin_entropy
 
 
         
@@ -263,3 +268,6 @@ class ExtraFunctions:
         pos_index = pos_stacked[pos_stacked].index.tolist()
         neg_index = neg_stacked[neg_stacked].index.tolist()
         return (pos_index, neg_index)
+
+    def binarize_df(self, df:pd.DataFrame) -> pd.DataFrame:
+        return (df.fillna(0) != 0).astype(int)

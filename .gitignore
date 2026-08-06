@@ -6,7 +6,7 @@ config.py
 *.pem
 credentials*
 
-# ===== DATA FILES (likely sensitive) =====
+# ===== DATA FILES =====
 *.csv
 *.ipynb
 *.tsv

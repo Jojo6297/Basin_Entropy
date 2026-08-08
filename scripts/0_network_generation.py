@@ -17,7 +17,7 @@ os.makedirs(NETWORK_DIR, exist_ok=True)
 ## The script runs only for one instance -> Exp_num=0. 
 ## This can be either converted to a loop from 0 to however many network repititions one wants to create,
 ## or the script can be run parallely with <Exp_num> and varying <SEED> as input arguments to create multiple networks.
-Exp_num = 0 #sys.argv[1]
+Exp_num = 0 #int(sys.argv[1])
 SEED = 42 #int(sys.argv[2])
 
 N_NODES = 16
@@ -32,7 +32,7 @@ networks, adjacency = gen.build_all_networks()
 
 # Save networks
 for (name, A), G in zip(adjacency.items(), networks.values()):
-    A.to_csv(f"{NETWORK_DIR}/Exp{Exp_num}_Adjacency_N.{name}_E.{G.number_of_edges()}_D.{nx.density(G):.3f}_seedused.{SEED}.csv")
+    A.to_csv(NETWORK_DIR / f"{Exp_num}_Adjacency_N.{name}_E.{G.number_of_edges()}_D.{nx.density(G):.3f}_seedused.{SEED}.csv")
 
 
 # Save network stats
@@ -42,7 +42,7 @@ for name, G in networks.items():
     rows[name] = analyzer.compute_stats(G)
 df = pd.DataFrame(rows).T
 df.index.name = "Network_Type"
-df.to_csv(f'{NETWORK_DIR}/Exp{Exp_num}_Network_stats_seed{SEED}.csv')
+df.to_csv(NETWORK_DIR / f"Exp{Exp_num}_Network_stats_seed{SEED}.csv")
 
 
 # Save network plots
@@ -63,5 +63,5 @@ for ax, (name, G) in zip(axes_flat, networks.items()):
 # Remove unused axis
 for ax in axes_flat[len(networks):]:
     ax.remove()
-plt.savefig(f'{NETWORK_DIR}/Exp{Exp_num}_AllNetworks_seed{SEED}.png', dpi=200, bbox_inches='tight')
+plt.savefig(NETWORK_DIR / f"Exp{Exp_num}_AllNetworks_seed{SEED}.png", dpi=200, bbox_inches='tight')
 plt.close()

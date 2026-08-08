@@ -7,14 +7,15 @@ from pathlib import Path
 from scipy.stats import pearsonr, spearmanr
 import seaborn as sns
 import os
+import sys
 
 # Parent directory
 sys.path.append(str(Path(os.getcwd()).parent))
 
 from functions.function_utils import BaseFunctions, ExtraFunctions
-from config import NETWORK_DIR, ATTRACTOR_DIR, ENTROPY_RESULTS_DIR
+from config import NETWORK_DIR, ENTROPY_RESULTS_DIR
 
-os.makedirs(ENTROPY_RESULTS_DIR+f'/plots', exist_ok=True)
+os.makedirs(ENTROPY_RESULTS_DIR / "plots", exist_ok=True)
 
 n_species = 16
 
@@ -24,7 +25,7 @@ ef_ = ExtraFunctions()
 network_types = ['ER', 'BA', 'WS', 'Regular', 'SBM', 'Spatial_RGG', 'Core_Periphery']
 
 # Import entropy results
-files = natsorted(glob(ENTROPY_RESULTS_DIR+f'/*.csv'))
+files = natsorted(list(ENTROPY_RESULTS_DIR.glob("*.csv")))
 name_dict = {Path(f).name.split('_en')[0]:pd.read_csv(f, index_col=0) for f in files}
 name_dict = dict(sorted(name_dict.items(), key=lambda x: network_types.index(x[0])))
 
@@ -37,7 +38,7 @@ Entropy_concat = pd.concat(entropy_dfs)
 
 
 # Import networks stats
-netw_files = natsorted(glob(NETWORK_DIR+'/*Network_stats*.csv'))
+netw_files = natsorted(list(NETWORK_DIR.glob("*Network_stats*.csv")))
 netw_stats_dict = {Path(f).name.split('_')[0]:pd.read_csv(f, index_col=0) for f in netw_files}
 
 netw_stats_dfs = []
@@ -72,7 +73,7 @@ for num in range(len(Entropy_concat.columns)):
 
         plt.suptitle(f'Correlation between Entropy and network properties: Network type: {net_type}, # Attractors: {rand_state_num}', y=.95, fontsize=14)
         axes.flat[-1].set_visible(False)
-        plt.savefig(ENTROPY_RESULTS_DIR+f'/plots/spearman_{net_type}_{rand_state_num}_corr.png', dpi = 300, bbox_inches='tight')
+        plt.savefig(ENTROPY_RESULTS_DIR / "plots" / f"spearman_{net_type}_{rand_state_num}_corr.png", dpi = 300, bbox_inches='tight')
         plt.close()
 
 # Plot 2
@@ -89,7 +90,7 @@ for num in range(len(Entropy_concat.columns)):
         ax.set_xlabel(f'Basin Entropy')
         ax.legend(title='Network Type')
 
-    plt.savefig(ENTROPY_RESULTS_DIR+f'/plots/Histogram_{rand_state_num}.png', dpi = 300, bbox_inches='tight')
+    plt.savefig(ENTROPY_RESULTS_DIR / "plots" / f"Histogram_{rand_state_num}.png", dpi = 300, bbox_inches='tight')
     plt.close()
 
 
@@ -103,4 +104,4 @@ for n, net_type in enumerate(network_types):
         heat_df.loc[net_type,f'65536\nvs\n{col}'] = pearsonr(df_sub['65536'], df_sub[col])[0]
 
 sns.heatmap(heat_df, cmap='Blues', annot=True, fmt='.4f')
-plt.savefig(ENTROPY_RESULTS_DIR+f'/plots/Correlations.png', dpi = 300, bbox_inches='tight')
+plt.savefig(ENTROPY_RESULTS_DIR / "plots" / f"Correlations.png", dpi = 300, bbox_inches='tight')

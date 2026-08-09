@@ -163,11 +163,34 @@ class BaseFunctions:
         Attractor_info['Basin Weight'] = Attractor_info['Basin Size'] / len(attractor_list)
 
         if Attractor_info.shape[0] > 1:
-            basin_entropy = (-np.sum(Attractor_info['Basin Weight'] * np.log(Attractor_info['Basin Weight']))) / (np.log(Attractor_info.shape[0]))
+            basin_entropy = -np.sum(Attractor_info['Basin Weight'] * np.log(Attractor_info['Basin Weight']))
         else:
             basin_entropy = 0
 
         return basin_entropy
+
+
+    def calculate_basin_entropy_normalized(self, attractor_list:list) -> float:
+            """
+            Description: 
+    
+            Parameters:
+                attractor_list (list): List of attractors for which basin entropy needs to be calculated.
+    
+            Returns:
+                float: Basin entropy
+            """
+            unique_attractors = Counter([tuple(i) for i in attractor_list])
+            basin_sorted_unique_attractors = {k:v for k,v in sorted(unique_attractors.items(), key=lambda x:x[1], reverse=True)}
+            Attractor_info = pd.DataFrame(basin_sorted_unique_attractors.items(), columns = ['Attractor', 'Basin Size'])
+            Attractor_info['Basin Weight'] = Attractor_info['Basin Size'] / len(attractor_list)
+    
+            if Attractor_info.shape[0] > 1:
+                basin_entropy = (-np.sum(Attractor_info['Basin Weight'] * np.log(Attractor_info['Basin Weight']))) / (np.log(Attractor_info.shape[0]))
+            else:
+                basin_entropy = 0
+    
+            return basin_entropy
 
 
         

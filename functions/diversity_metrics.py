@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 import math
 import itertools
-
+from scipy.sparse import csr_matrix
 
 class DiversityMetricsCalculator:
     """
@@ -140,19 +140,11 @@ class DiversityMetricsCalculator:
             return float("nan")
         return s_total / mean_si
 
-
     def baselga_multisite(self, df: pd.DataFrame) -> dict:
         """
         Baselga (2010) multi-site beta partitioning.
-
         Uses presence/absence across samples (sites).
-
         bSOR = (sum_Si - S_T) / sum_Si          [total dissimilarity, 0-1]
-        bSIM = (sum_Si - S_T) / (sum_Si - S_T + A)  [turnover component]
-        bNES = bSOR - bSIM                       [nestedness component]
-
-        where A = minimum number of species shared in any pairwise comparison.
-
         Reference: Baselga (2010) Global Ecol. Biogeogr. 19:134-143, eqs 7-9.
         """
         # Binary presence/absence matrix: taxa × samples
@@ -168,30 +160,117 @@ class DiversityMetricsCalculator:
         S_T = (pa.sum(axis=1) > 0).sum()
 
         if sum_Si == 0:
-            return {"bSOR": float("nan"), "bSIM": float("nan"), "bNES": float("nan")}
+
+            return {"bSOR": float("nan")}
 
         numerator = sum_Si - S_T   # shared species "excess"
 
         bSOR = numerator / sum_Si
 
-        # --- pairwise turnover components ---
-        sum_min_bc = 0
-        sum_min_bc_plus_a = 0
+        return {"bSOR": round(bSOR, 6)}
 
-        for i, j in itertools.combinations(samples, 2):
-            si = pa[i]
-            sj = pa[j]
+    '''def baselga_multisite_fast(self, df: pd.DataFrame) -> dict:
 
-            a = np.sum((si == 1) & (sj == 1))  # shared
-            b = np.sum((si == 1) & (sj == 0))  # unique to i
-            c = np.sum((si == 0) & (sj == 1))  # unique to j
+        # --- binary matrix (taxa x samples) ---
+        pa = (df > 0).astype(np.uint8).values  # shape: (taxa, samples)
 
-            min_bc = min(b, c)
+        # --- basic terms ---
+        S_i = pa.sum(axis=0)              # per-sample richness
+        sum_Si = S_i.sum()
+        S_T = np.sum(pa.sum(axis=1) > 0)  # gamma richness
 
-            sum_min_bc += min_bc
-            sum_min_bc_plus_a += (min_bc + a)
+        if sum_Si == 0:
+            return {"bSOR": np.nan, "bSIM": np.nan, "bNES": np.nan}
+
+        numerator = sum_Si - S_T
+        bSOR = numerator / sum_Si
+
+        # --- pairwise shared species matrix ---
+        # A_ij = number of shared taxa between sample i and j
+        A = pa.T @ pa   # (samples x samples)
+
+        # --- compute pairwise components ---
+        # For each pair:
+        # b_ij = S_i - A_ij
+        # c_ij = S_j - A_ij
+
+        S_i_col = S_i[:, None]
+        S_i_row = S_i[None, :]
+
+        B = S_i_col - A
+        C = S_i_row - A
+        min_BC = np.minimum(B, C)
+
+        # --- use only upper triangle (i < j) ---
+        iu = np.triu_indices_from(A, k=1)
+        sum_min_bc = min_BC[iu].sum()
+        sum_min_bc_plus_a = (min_BC + A)[iu].sum()
 
         bSIM = sum_min_bc / sum_min_bc_plus_a if sum_min_bc_plus_a > 0 else np.nan
         bNES = bSOR - bSIM if not np.isnan(bSIM) else np.nan
 
-        return {"bSOR": round(bSOR, 6), "bSIM": round(bSIM, 6), "bNES": round(bNES, 6)}
+        return {
+            "bSOR": round(bSOR, 6),
+            "bSIM": round(bSIM, 6),
+            "bNES": round(bNES, 6),
+        }'''
+
+    '''def baselga_multisite_chunked(self, df: pd.DataFrame, block_size=500) -> dict:
+
+        #pa = (df > 0).astype(np.uint8).values  # taxa x samples
+        
+        # Sparse matrix 
+        pa = csr_matrix(df.values > 0) # taxa x samples
+        n_samples = pa.shape[1]
+
+        # --- basic terms ---
+        S_i = np.asarray(pa.sum(axis=0)).ravel() #pa.sum(axis=0)
+        sum_Si = S_i.sum()
+        S_T = np.sum(pa.sum(axis=1) > 0)
+
+        if sum_Si == 0:
+            return {"bSOR": np.nan, "bSIM": np.nan, "bNES": np.nan}
+
+        numerator = sum_Si - S_T
+        bSOR = numerator / sum_Si
+
+        sum_min_bc = 0
+        sum_min_bc_plus_a = 0
+
+        # --- blockwise pairwise computation ---
+        for i_start in range(0, n_samples, block_size):
+            i_end = min(i_start + block_size, n_samples)
+            pa_i = pa[:, i_start:i_end]
+            S_i_block = S_i[i_start:i_end]
+
+            for j_start in range(i_start, n_samples, block_size):
+                j_end = min(j_start + block_size, n_samples)
+                pa_j = pa[:, j_start:j_end]
+                S_j_block = S_i[j_start:j_end]
+
+                # shared taxa matrix for block
+                A_block = (pa_i.T @ pa_j).toarray()
+
+                B = S_i_block[:, None] - A_block
+                C = S_j_block[None, :] - A_block
+                min_BC = np.minimum(B, C)
+
+                if i_start == j_start:
+                    # upper triangle only
+                    iu = np.triu_indices(A_block.shape[0], k=1)
+                    sum_min_bc += min_BC[iu].sum()
+                    sum_min_bc_plus_a += (min_BC + A_block)[iu].sum()
+                else:
+                    sum_min_bc += min_BC.sum()
+                    sum_min_bc_plus_a += (min_BC + A_block).sum()
+
+        bSIM = sum_min_bc / sum_min_bc_plus_a if sum_min_bc_plus_a > 0 else np.nan
+        bNES = bSOR - bSIM if not np.isnan(bSIM) else np.nan
+
+        return {
+            "bSOR": round(bSOR, 6),
+            "bSIM": round(bSIM, 6),
+            "bNES": round(bNES, 6),
+        }'''
+
+    

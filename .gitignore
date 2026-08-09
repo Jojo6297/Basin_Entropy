@@ -20,6 +20,7 @@ credentials*
 networks/
 attractors/
 entropy_results/
+entropy_results_normalized/
 diversity_results/
 diversity_results_uniqueattractors/
 applications/

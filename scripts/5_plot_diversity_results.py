@@ -25,6 +25,8 @@ ef_ = ExtraFunctions()
 
 network_types = ['ER', 'BA', 'WS', 'Regular', 'SBM', 'Spatial_RGG', 'Core_Periphery']
 metrics = ["Alpha_q0", "Alpha_q1", "Alpha_q2", "Gamma_q0", "Gamma_q1", "Gamma_q2", "Beta_Jost_q1", "Beta_Whittaker_q0", "Baselga_bSOR"]
+
+# For unique attractors --> few selected
 #metrics = ["Alpha_q1", "Gamma_q2", "Beta_Jost_q1", "Beta_Whittaker_q0", "Baselga_bSOR", "Baselga_bSIM", "Baselga_bNES"]
 
 
@@ -56,7 +58,7 @@ for metric in metrics:
     NetwStats_concat = NetwStats_concat.loc[Metric_concat.index]
 
     # Plot 1
-    '''for num in range(len(Metric_concat.columns)):
+    for num in range(len(Metric_concat.columns)):
         rand_state_num = Metric_concat.columns[num]
         
         for net_type in network_types:
@@ -79,10 +81,10 @@ for metric in metrics:
             plt.suptitle(f'Correlation between {metric} and network properties: Network type: {net_type}, # Attractors: {rand_state_num}', y=.95, fontsize=14)
             axes.flat[-1].set_visible(False)
             plt.savefig(DIVERSITY_RESULTS_DIR / "plots" / f"spearman_{metric}_{net_type}_{rand_state_num}_corr.png", dpi = 300, bbox_inches='tight')
-            plt.close()'''
+            plt.close()
 
     # Plot 2
-    '''colors = ['steelblue', 'tomato', 'mediumseagreen', 'mediumpurple', 'sandybrown', 'hotpink', '#90e4c1']
+    colors = ['steelblue', 'tomato', 'mediumseagreen', 'mediumpurple', 'sandybrown', 'hotpink', '#90e4c1']
     for num in range(len(Metric_concat.columns)):
         rand_state_num = Metric_concat.columns[num]
 
@@ -96,7 +98,7 @@ for metric in metrics:
             ax.legend(title='Network Type')
 
         plt.savefig(DIVERSITY_RESULTS_DIR / "plots" / f"Histogram_{metric}_{rand_state_num}.png", dpi = 300, bbox_inches='tight')
-        plt.close()'''
+        plt.close()
 
 
     # Plot 3

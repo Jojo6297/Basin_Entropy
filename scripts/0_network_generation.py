@@ -7,7 +7,8 @@ import os
 from pathlib import Path
 
 # Parent directory
-sys.path.append(str(Path(os.getcwd()).parent))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 
 from functions.network_generator_functions import SignedNetworkGenerator, NetworkAnalyzer
 from config import NETWORK_DIR

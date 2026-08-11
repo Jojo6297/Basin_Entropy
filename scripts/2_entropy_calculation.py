@@ -9,7 +9,8 @@ import random
 import seaborn as sns
 
 # Parent directory
-sys.path.append(str(Path(os.getcwd()).parent))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 
 from functions.function_utils import BaseFunctions, ExtraFunctions
 from config import ATTRACTOR_DIR, ENTROPY_RESULTS_DIR

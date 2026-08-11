@@ -6,7 +6,8 @@ from glob import glob
 from pathlib import Path
 
 # Parent directory
-sys.path.append(str(Path(os.getcwd()).parent))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 
 from functions.function_utils import BaseFunctions, ExtraFunctions
 from config import NETWORK_DIR, ATTRACTOR_DIR

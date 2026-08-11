@@ -10,7 +10,8 @@ import os
 import sys
 
 # Parent directory
-sys.path.append(str(Path(os.getcwd()).parent))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 
 from functions.function_utils import BaseFunctions, ExtraFunctions
 from config import NETWORK_DIR, ENTROPY_RESULTS_DIR
@@ -103,5 +104,5 @@ for n, net_type in enumerate(network_types):
     for col in df_sub.columns[1:]:
         heat_df.loc[net_type,f'65536\nvs\n{col}'] = pearsonr(df_sub['65536'], df_sub[col])[0]
 
-sns.heatmap(heat_df, cmap='Blues', annot=True, fmt='.4f')
+sns.heatmap(heat_df, cmap='RdBu', annot=True, fmt='.4f', center=0)
 plt.savefig(ENTROPY_RESULTS_DIR / "plots" / f"Correlations.png", dpi = 300, bbox_inches='tight')

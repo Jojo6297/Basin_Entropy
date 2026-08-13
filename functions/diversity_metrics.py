@@ -140,6 +140,7 @@ class DiversityMetricsCalculator:
             return float("nan")
         return s_total / mean_si
 
+
     def baselga_multisite(self, df: pd.DataFrame) -> dict:
         """
         Baselga (2010) multi-site beta partitioning.
@@ -169,7 +170,8 @@ class DiversityMetricsCalculator:
 
         return {"bSOR": round(bSOR, 6)}
 
-    '''def baselga_multisite_fast(self, df: pd.DataFrame) -> dict:
+
+    def baselga_multisite_fast(self, df: pd.DataFrame) -> dict:
 
         # --- binary matrix (taxa x samples) ---
         pa = (df > 0).astype(np.uint8).values  # shape: (taxa, samples)
@@ -213,7 +215,8 @@ class DiversityMetricsCalculator:
             "bSOR": round(bSOR, 6),
             "bSIM": round(bSIM, 6),
             "bNES": round(bNES, 6),
-        }'''
+        }
+
 
     '''def baselga_multisite_chunked(self, df: pd.DataFrame, block_size=500) -> dict:
 
@@ -272,5 +275,3 @@ class DiversityMetricsCalculator:
             "bSIM": round(bSIM, 6),
             "bNES": round(bNES, 6),
         }'''
-
-    

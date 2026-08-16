@@ -366,13 +366,6 @@ for ax, (panel_name, metrics) in zip(axes, metric_groups.items()):
     if len(metrics) > 1:
         ax.legend(fontsize=8, frameon=False, loc='upper right')
 
-'''# Shared phase color legend at bottom
-handles = [mlines.Line2D([], [], color=phase_colors[g], marker='o',
-           markersize=6, linewidth=0, label=g) for g in groups]
-fig.legend(handles=handles, title='Treatment phase', loc='lower center',
-           ncol=5, fontsize=9, title_fontsize=9,
-           bbox_to_anchor=(0.5, -0.08), frameon=False)'''
-
 plt.suptitle(f'Diversity trajectories across treatment phases - {taxa} level',
              fontsize=12, y=1.02)
 plt.tight_layout()

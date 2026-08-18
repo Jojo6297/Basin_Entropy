@@ -48,7 +48,7 @@ class SignedNetworkGenerator:
         raise RuntimeError("Could not find a connected graph")
 
     # ---------------------------
-    # Generators (NO signs here)
+    # Generators (NO signs yet)
     # ---------------------------
     def _gen_er(self, seed):
         return nx.erdos_renyi_graph(n=self.n, p=self.target_density, seed=seed)
@@ -130,9 +130,7 @@ class SignedNetworkGenerator:
 
         return G
 
-    # ---------------------------
-    # Public API
-    # ---------------------------
+
     def build_all_networks(self):
         generators = {
             "ER": self._gen_er,
@@ -165,37 +163,38 @@ class SignedNetworkGenerator:
 # =========================================================
 class NetworkAnalyzer:
     # ----------------------------------------------------------------------
-    # NODF (Nestedness metric based on Overlap and Decreasing Fill)
-    # Applied to the plain (unsigned) adjacency matrix
-    # Standard bipartite-style NODF, applied to the symmetric adjacency
-    # matrix by treating it identically for rows and columns.
+    # Unipartite nestedness (NODF)
     # ----------------------------------------------------------------------
-    def compute_nodf(self, G):
-        nodes = sorted(G.nodes(), key=lambda x: G.degree(x), reverse=True)
+    def compute_unodf(G):
+        nodes = list(G.nodes())
         A = nx.to_numpy_array(G, nodelist=nodes)
         n = A.shape[0]
 
-        def nodf_side(M):
-            total, count = 0.0, 0
-            degs = M.sum(axis=1)
+        degrees = A.sum(axis=1)
 
-            for i in range(n):
-                for j in range(i + 1, n):
-                    di, dj = degs[i], degs[j]
-                    if di == dj or di == 0 or dj == 0:
-                        continue
+        total = 0.0
 
-                    count += 1
-                    stronger, weaker = (i, j) if di > dj else (j, i)
+        for i in range(n):
+            for j in range(i + 1, n):
 
-                    shared = np.sum(
-                        (M[stronger] > 0) & (M[weaker] > 0)
-                    )
-                    total += shared / min(degs[stronger], degs[weaker])
+                # Equal-degree pairs do not contribute
+                if degrees[i] == degrees[j]:
+                    continue
 
-            return (total / count * 100) if count > 0 else 0.0
+                # Skip zero-degree nodes
+                if degrees[i] == 0 or degrees[j] == 0:
+                    continue
 
-        return (nodf_side(A) + nodf_side(A.T)) / 2
+                shared = np.sum(
+                    (A[i] > 0) & (A[j] > 0)
+                )
+
+                total += shared / min(degrees[i], degrees[j])
+
+        # Normalize by ALL possible node pairs
+        unodf = total / (n * (n - 1) / 2)
+
+        return unodf * 100
 
     # ----------------------------------------------------------------------
     # Edge-wise shared partners: for each edge (u,v), count common neighbors.
@@ -236,7 +235,7 @@ class NetworkAnalyzer:
             "Sum_Sq_Degree": sum_sq_degree,
             "Sum_Geodesic_Distance": sum_geodesic,
             "Mean_Edgewise_Shared_Partners": self.compute_mean_esp(G),
-            "Nestedness_NODF": self.compute_nodf(G),
+            "Nestedness_NODF": self.compute_unodf(G),
             "Assortativity": assortativity,
             "Modularity_Louvain": modularity,
         }

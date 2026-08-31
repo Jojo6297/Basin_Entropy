@@ -37,10 +37,9 @@ for k_,v_ in name_dict.items():
     entropy_dfs.append(v_)
 Entropy_concat = pd.concat(entropy_dfs)
 
-
 # Import networks stats
 netw_files = natsorted(list(NETWORK_DIR.glob("*Network_stats*.csv")))
-netw_stats_dict = {Path(f).name.split('_')[0]:pd.read_csv(f, index_col=0) for f in netw_files}
+netw_stats_dict = {Path(f).name.split('_')[0][3:]:pd.read_csv(f, index_col=0) for f in netw_files}
 
 netw_stats_dfs = []
 for k,v in netw_stats_dict.items():
@@ -54,7 +53,7 @@ NetwStats_concat = NetwStats_concat.loc[Entropy_concat.index]
 # Plot 1
 for num in range(len(Entropy_concat.columns)):
     rand_state_num = Entropy_concat.columns[num]
-    
+
     for net_type in network_types:
         df1 = Entropy_concat.loc[[i for i in Entropy_concat.index if net_type in i],:]
         df2 = NetwStats_concat.loc[[i for i in NetwStats_concat.index if net_type in i],:]
@@ -63,16 +62,16 @@ for num in range(len(Entropy_concat.columns)):
 
         for ax, col in zip(axes.flat, df2.columns):
             corr = spearmanr(df1[rand_state_num], df2[col])
-            if corr[1] < 0.01:
+            if corr[1] < 0.05:
                 ax.scatter(df1[rand_state_num], df2[col], label=f'r: {corr[0]:.3f}', alpha=0.4)
             else:
                 ax.scatter(df1[rand_state_num], df2[col], label=f'r: ns', alpha=0.05, color='grey')
-            ax.set_xlabel('Entropy')
+            ax.set_xlabel('Basin entropy')
             ax.set_ylabel(col)
             ax.set_title(col)
             ax.legend(loc='best')
 
-        plt.suptitle(f'Correlation between Entropy and network properties: Network type: {net_type}, # Attractors: {rand_state_num}', y=.95, fontsize=14)
+        plt.suptitle(f'Correlation between Basin entropy and network properties: Network type: {net_type}, N(Input final states): {rand_state_num}', y=.95, fontsize=14)
         axes.flat[-1].set_visible(False)
         plt.savefig(ENTROPY_RESULTS_DIR / "plots" / f"spearman_{net_type}_{rand_state_num}_corr.png", dpi = 300, bbox_inches='tight')
         plt.close()
@@ -87,9 +86,9 @@ for num in range(len(Entropy_concat.columns)):
         df1 = Entropy_concat.loc[[i for i in Entropy_concat.index if net_type in i],:]
         sns.kdeplot(df1[rand_state_num], color=colors[n], label=net_type, alpha=0.2, fill=True, linewidth=2, ax=ax)
 
-        ax.set_title(f'# Attractors = {rand_state_num}')
-        ax.set_xlabel(f'Basin Entropy')
-        ax.legend(title='Network Type')
+        ax.set_title(f'N(Input final states) = {rand_state_num}')
+        ax.set_xlabel(f'Basin entropy')
+        ax.legend(title='Network Type', loc='best')
 
     plt.savefig(ENTROPY_RESULTS_DIR / "plots" / f"Histogram_{rand_state_num}.png", dpi = 300, bbox_inches='tight')
     plt.close()
@@ -104,5 +103,6 @@ for n, net_type in enumerate(network_types):
     for col in df_sub.columns[1:]:
         heat_df.loc[net_type,f'65536\nvs\n{col}'] = pearsonr(df_sub['65536'], df_sub[col])[0]
 
-sns.heatmap(heat_df, cmap='RdBu', annot=True, fmt='.4f', center=0)
+ax = sns.heatmap(heat_df, cmap='RdBu', annot=True, fmt='.4f', center=0)
+plt.ylabel("Network types")
 plt.savefig(ENTROPY_RESULTS_DIR / "plots" / f"Correlations.png", dpi = 300, bbox_inches='tight')

@@ -65,8 +65,8 @@ RESULTS_DIR = MICROBIOMEDB_DIR / "results"
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
 # Import data
-abund_import = pd.read_table(glob(f"{DATA_DIR}/*_assay.txt")[0], sep = '\t', low_memory=False)
-metadata = pd.read_table(glob(f"{DATA_DIR}/*_Sample_subsettedData.txt")[0], sep = '\t')
+abund_import = pd.read_table(list(DATA_DIR.glob("*_assay.txt"))[0], sep = '\t', low_memory=False)
+metadata = pd.read_table(list(DATA_DIR.glob("*_Sample_subsettedData.txt"))[0], sep = '\t')
 
 abund_df = abund_import.copy(deep=True)
 taxa_cols = [i for i in abund_df.columns if '_'.join(i.split('[')[-1].split('_')[:2]) == taxa_dict[taxa]]
@@ -136,7 +136,7 @@ main_df = pd.DataFrame(Body_site_dict).T
 main_df.to_csv(RESULTS_DIR / f"AllDiversities_data.{Dataset}_entropynormed.{entropy_norm}_taxa.{taxa}.csv")
 
 
-'''# Plot 1
+# Plot 1
 habitat_groups = dict(metadata.groupby('Host body habitat [UBERON_0000466]')['Host body site [UBERON_0000061]'].apply(set))
 habitat_groups = {k:set.intersection(set(Body_site_dict.keys()), v) for k,v in habitat_groups.items() if len(set.intersection(set(Body_site_dict.keys()), v)) > 0}
 
@@ -188,7 +188,7 @@ ax.set_xticklabels(ax.get_xticklabels(), rotation=20, ha='center', fontsize=10)
 ax.legend(title='Habitat', bbox_to_anchor=(1, 1), loc='upper left', fontsize=10)
 
 plt.savefig(RESULTS_DIR / f"Box_data.{Dataset}_entropynormed.{entropy_norm}_taxa.{taxa}.png", dpi = 300, bbox_inches='tight')
-plt.close()'''
+plt.close()
 
 # Plot 1 (lines)
 habitat_groups = dict(metadata.groupby('Host body habitat [UBERON_0000466]')['Host body site [UBERON_0000061]'].apply(set))

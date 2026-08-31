@@ -1,11 +1,9 @@
 import pandas as pd
 import numpy as np
 import os
-from collections import Counter
 import matplotlib.pyplot as plt
 import sys
 from pathlib import Path
-from glob import glob
 from tqdm import tqdm
 import seaborn as sns
 from matplotlib.patches import Patch

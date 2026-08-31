@@ -9,7 +9,6 @@ import re
 from matplotlib.patches import Patch
 from scipy.stats import pearsonr, spearmanr
 
-import matplotlib.lines as mlines
 
 # Parent directory
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -374,7 +373,7 @@ plt.savefig(RESULTS_DIR / f"Lines_entropynormed.{entropy_norm}_taxa.{taxa}_reps.
 plt.close()
 
 
-'''## Plot 1
+## Plot 1
 Treatment_groups = {k:set([f'{k}_Rep{n+1}' for n in range(reps)]) for k in groups}
 
 paired = plt.get_cmap("Paired").colors
@@ -424,7 +423,7 @@ ax.set_xticklabels(ax.get_xticklabels(), rotation=20, ha='center', fontsize=10)
 ax.legend(title='Treatment phase', bbox_to_anchor=(1, 1), loc='upper left', fontsize=10)
 
 plt.savefig(RESULTS_DIR / f"Box_entropynormed.{entropy_norm}_taxa.{taxa}_reps.{reps}.png", dpi = 300, bbox_inches='tight')
-plt.close()'''
+plt.close()
 
 
 ## Plot 2

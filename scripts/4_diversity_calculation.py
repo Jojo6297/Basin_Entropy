@@ -10,7 +10,7 @@ import random
 import seaborn as sns
 from tqdm import tqdm
 
-# Parent directory
+## Parent directory
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
@@ -34,24 +34,24 @@ network_types = ['ER', 'BA', 'WS', 'Regular', 'SBM', 'Spatial_RGG', 'Core_Periph
 ## The script runs only for one instance -> network_num=0 => network_type=ER
 ## This can be either converted to a loop from 0 to 6,
 ## or the script can be run parallely with <network_num> as an input argument.
-network_num = 0 #int(sys.argv[1])
+network_num = int(sys.argv[1])
 network_type = network_types[network_num]
 
-files = natsorted(list(ATTRACTOR_DIR.glob(f"Exp*_Attractors_N.{network_type}*.csv")))
+files = natsorted(list(ATTRACTOR_DIR.glob(f"*_Attractors_N.{network_type}*.csv")))
 name_dfs = {Path(f).name.split('_')[0]:pd.read_csv(f, index_col=0) for f in files}
 
 states_dict = {}
 for k_ in rand_states:
-    diversitymetric_df = pd.DataFrame(columns = metrics, index= [f'Exp{i}' for i in range(500)])
+    diversitymetric_df = pd.DataFrame(columns = metrics, index= [f'{i}' for i in range(500)])
+
     for name, df in tqdm(name_dfs.items(), desc='loading...'):
         diversity_dict = {}
 
         if k_ == 2**16:
-            abund_df = df.T
+            abund_df = df
         else:
-            random_indices = random.sample(population=range(df.shape[0]), k = k_)
-            df = df.loc[random_indices,:]
-            abund_df = df.T
+            random_indices = random.sample(population=range(df.shape[1]), k = k_)
+            abund_df = df.iloc[:,random_indices]
 
         alpha_df = dmc_.alpha_per_sample(abund_df)
         diversity_dict["Alpha_q0"] = round(alpha_df["q0D_richness"].mean(), 6)
@@ -72,15 +72,20 @@ for k_ in rand_states:
         #diversity_dict["Baselga_bNES"] = baselga["bNES"]
 
         diversitymetric_df.loc[name,:] = list(diversity_dict.values())
+
     states_dict[k_] = diversitymetric_df
 
-df_temp = pd.DataFrame(columns=rand_states, index= [f'Exp{i}' for i in range(500)])
+
+df_temp = pd.DataFrame(columns=rand_states, index= [f'{i}' for i in range(500)])
 for metric in metrics:
     for state in rand_states:
         df_temp[state] = states_dict[state][metric]
 
     df_temp.to_csv(DIVERSITY_RESULTS_DIR / f'{network_type}_diversity_df_{metric}.csv')
-    sns.heatmap(df_temp.apply(pd.to_numeric))
-    plt.title(f'{network_type} - {metric}')
+    ax = sns.heatmap(df_temp.apply(pd.to_numeric), cbar=True)
+    plt.title(f'{network_type}')
+    ax.collections[0].colorbar.set_label(f"{metric}")
+    plt.ylabel("Experiment number")
+    plt.xlabel("Number of input final states")
     plt.savefig(DIVERSITY_RESULTS_DIR / f'{network_type}_diversity_df_{metric}.png', dpi = 300, bbox_inches='tight')
     plt.close()

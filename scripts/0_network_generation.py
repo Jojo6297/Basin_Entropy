@@ -18,8 +18,8 @@ os.makedirs(NETWORK_DIR, exist_ok=True)
 ## The script runs only for one instance -> Exp_num=0. 
 ## This can be either converted to a loop from 0 to however many network repititions one wants to create,
 ## or the script can be run parallely with <Exp_num> and varying <SEED> as input arguments to create multiple networks.
-Exp_num = 0 #int(sys.argv[1])
-SEED = 42 #int(sys.argv[2])
+Exp_num = int(sys.argv[1])
+SEED = int(sys.argv[2])
 
 N_NODES = 16
 TARGET_DENSITY = 0.35
@@ -27,14 +27,12 @@ TARGET_DENSITY = 0.35
 SEED_STEP = 997
 MAX_TRIES = 50
 
-
 gen = SignedNetworkGenerator(n_nodes=N_NODES, target_density=TARGET_DENSITY, seed=SEED)
 networks, adjacency = gen.build_all_networks()
 
 # Save networks
 for (name, A), G in zip(adjacency.items(), networks.values()):
     A.to_csv(NETWORK_DIR / f"{Exp_num}_Adjacency_N.{name}_E.{G.number_of_edges()}_D.{nx.density(G):.3f}_seedused.{SEED}.csv")
-
 
 # Save network stats
 analyzer = NetworkAnalyzer()

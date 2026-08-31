@@ -162,10 +162,11 @@ class SignedNetworkGenerator:
 # CLASS 2: ANALYSIS + PLOTTING
 # =========================================================
 class NetworkAnalyzer:
+
     # ----------------------------------------------------------------------
-    # Unipartite nestedness (NODF)
+    # Unipartite nestedness (UNODF)
     # ----------------------------------------------------------------------
-    def compute_unodf(G):
+    def compute_unodf(self, G):
         nodes = list(G.nodes())
         A = nx.to_numpy_array(G, nodelist=nodes)
         n = A.shape[0]
@@ -212,6 +213,9 @@ class NetworkAnalyzer:
     # Compute all 7 statistics for a single network
     # ----------------------------------------------------------------------
     def compute_stats(self, G):
+        # Canonicalise edge order for reproducibility (Louvain)
+        G = nx.Graph(sorted(G.edges(data=True)))
+
         degrees = np.array([d for _, d in G.degree()])
 
         triangles = sum(nx.triangles(G).values()) // 3
@@ -235,7 +239,7 @@ class NetworkAnalyzer:
             "Sum_Sq_Degree": sum_sq_degree,
             "Sum_Geodesic_Distance": sum_geodesic,
             "Mean_Edgewise_Shared_Partners": self.compute_mean_esp(G),
-            "Nestedness_NODF": self.compute_unodf(G),
+            "Nestedness_UNODF": self.compute_unodf(G),
             "Assortativity": assortativity,
             "Modularity_Louvain": modularity,
         }

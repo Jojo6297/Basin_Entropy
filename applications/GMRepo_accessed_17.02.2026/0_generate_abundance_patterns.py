@@ -49,7 +49,6 @@ replace_dict = {
 }
 
 
-
 abund_df = pd.read_table(DATA_DIR / "species_abundance.txt", index_col=0, low_memory=False)
 
 # Filter for one rank (genus/species)
@@ -96,6 +95,9 @@ for disease in disease_states:
     disease_df = projects_copy[projects_copy['phenotype'] == disease]
     disease_project_dict[disease] = [(k,v) for k,v in sorted(Counter(disease_df['project_id']).items()
                                                              , key=lambda x:x[1], reverse=True) if v >= samp_num]
+
+
+#disease_project_dict_trim = {k:sorted(v, key=lambda x:x[1], reverse=True)[:30] for k,v in disease_project_dict.items()}
 
 n = 0
 for k,value_list in disease_project_dict.items():

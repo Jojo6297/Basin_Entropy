@@ -26,9 +26,6 @@ ef_ = ExtraFunctions()
 network_types = ['ER', 'BA', 'WS', 'Regular', 'SBM', 'Spatial_RGG', 'Core_Periphery']
 metrics = ["Alpha_q0", "Alpha_q1", "Alpha_q2", "Gamma_q0", "Gamma_q1", "Gamma_q2", "Beta_Jost_q1", "Beta_Whittaker_q0", "Baselga_bSOR"]
 
-# For unique attractors --> few selected
-#metrics = ["Alpha_q1", "Gamma_q2", "Beta_Jost_q1", "Beta_Whittaker_q0", "Baselga_bSOR", "Baselga_bSIM", "Baselga_bNES"]
-
 for metric in metrics:
     # Import diversity metrics' results
     files = natsorted(list(DIVERSITY_RESULTS_DIR.glob(f"*{metric}.csv")))
@@ -57,7 +54,7 @@ for metric in metrics:
     NetwStats_concat = NetwStats_concat.loc[Metric_concat.index]
 
     # Plot 1
-    for num in range(len(Metric_concat.columns)):
+    '''for num in range(len(Metric_concat.columns)):
         rand_state_num = Metric_concat.columns[num]
         
         for net_type in network_types:
@@ -80,7 +77,22 @@ for metric in metrics:
             plt.suptitle(f'Correlation between {metric} and network properties: Network type: {net_type}, N(Input final states): {rand_state_num}', y=.95, fontsize=14)
             axes.flat[-1].set_visible(False)
             plt.savefig(DIVERSITY_RESULTS_DIR / "plots" / f"spearman_{metric}_{net_type}_{rand_state_num}_corr.png", dpi = 300, bbox_inches='tight')
-            plt.close()
+            plt.close()'''
+
+    for net_type in network_types:
+        df1 = Metric_concat.loc[[i for i in Metric_concat.index if net_type in i],:]
+        df2 = NetwStats_concat.loc[df1.index,:]
+
+        corr_df = ef_.cross_corr(df1, df2).T
+
+        ax = sns.heatmap(corr_df, cmap='RdBu', annot=True, fmt='.4f', center=0, cbar=True)
+        ax.collections[0].colorbar.set_label("Correlation")
+
+        plt.title(f"{metric} v/s network properties, Network type: {net_type}", y=1.02)
+        plt.xlabel("N(Input final states)")
+
+        plt.savefig(DIVERSITY_RESULTS_DIR / "plots" / f"Correlation_{net_type}_{metric}.png", dpi = 300, bbox_inches='tight')
+        plt.close()
 
     # Plot 2
     colors = ['steelblue', 'tomato', 'mediumseagreen', 'mediumpurple', 'sandybrown', 'hotpink', '#90e4c1']
@@ -102,14 +114,14 @@ for metric in metrics:
 
     # Plot 3
     heat_df = pd.DataFrame(np.nan, columns=[f'65536\nvs\n16384', f'65536\nvs\n1024', f'65536\nvs\n64', f'65536\nvs\n16'], index = network_types)
-    fig = plt.figure()
     for n, net_type in enumerate(network_types):
         df_sub = Metric_concat.loc[[i for i in Metric_concat.index if net_type in i],:]
 
         for col in df_sub.columns[1:]:
-            heat_df.loc[net_type,f'65536\nvs\n{col}'] = pearsonr(df_sub['65536'], df_sub[col])[0]
+            heat_df.loc[net_type,f'65536\nvs\n{col}'] = ef_.sig_correlation_of_dfs(df_sub['65536'], df_sub[col])
 
-    ax = sns.heatmap(heat_df, cmap='RdBu', annot=True, fmt='.4f', center=0)
+    ax = sns.heatmap(heat_df, cmap='RdBu', annot=True, fmt='.4f', center=0, cbar=True)
+    ax.collections[0].colorbar.set_label("Correlation")
     plt.ylabel("Network types")
     plt.savefig(DIVERSITY_RESULTS_DIR / "plots" / f"Correlations_{metric}.png", dpi = 300, bbox_inches='tight')
     plt.close()

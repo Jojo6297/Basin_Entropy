@@ -51,30 +51,20 @@ NetwStats_concat = pd.concat(netw_stats_dfs)
 NetwStats_concat = NetwStats_concat.loc[Entropy_concat.index]
 
 # Plot 1
-for num in range(len(Entropy_concat.columns)):
-    rand_state_num = Entropy_concat.columns[num]
+for net_type in network_types:
+    df1 = Entropy_concat.loc[[i for i in Entropy_concat.index if net_type in i],:]
+    df2 = NetwStats_concat.loc[df1.index,:]
 
-    for net_type in network_types:
-        df1 = Entropy_concat.loc[[i for i in Entropy_concat.index if net_type in i],:]
-        df2 = NetwStats_concat.loc[[i for i in NetwStats_concat.index if net_type in i],:]
+    corr_df = ef_.cross_corr(df1, df2).T
 
-        fig, axes = plt.subplots(2, 4, figsize=(4*5, 2*5))
+    ax = sns.heatmap(corr_df, cmap='RdBu', annot=True, fmt='.4f', center=0, cbar=True)
+    ax.collections[0].colorbar.set_label("Correlation")
 
-        for ax, col in zip(axes.flat, df2.columns):
-            corr = spearmanr(df1[rand_state_num], df2[col])
-            if corr[1] < 0.05:
-                ax.scatter(df1[rand_state_num], df2[col], label=f'r: {corr[0]:.3f}', alpha=0.4)
-            else:
-                ax.scatter(df1[rand_state_num], df2[col], label=f'r: ns', alpha=0.05, color='grey')
-            ax.set_xlabel('Basin entropy')
-            ax.set_ylabel(col)
-            ax.set_title(col)
-            ax.legend(loc='best')
+    plt.title(f"Basin entropy v/s network properties, Network type: {net_type}", y=1.02)
+    plt.xlabel("N(Input final states)")
 
-        plt.suptitle(f'Correlation between Basin entropy and network properties: Network type: {net_type}, N(Input final states): {rand_state_num}', y=.95, fontsize=14)
-        axes.flat[-1].set_visible(False)
-        plt.savefig(ENTROPY_RESULTS_DIR / "plots" / f"spearman_{net_type}_{rand_state_num}_corr.png", dpi = 300, bbox_inches='tight')
-        plt.close()
+    plt.savefig(ENTROPY_RESULTS_DIR / "plots" / f"Correlation_{net_type}.png", dpi = 300, bbox_inches='tight')
+    plt.close()
 
 # Plot 2
 colors = ['steelblue', 'tomato', 'mediumseagreen', 'mediumpurple', 'sandybrown', 'hotpink', '#90e4c1']
@@ -101,8 +91,10 @@ for n, net_type in enumerate(network_types):
     df_sub = Entropy_concat.loc[[i for i in Entropy_concat.index if net_type in i],:]
 
     for col in df_sub.columns[1:]:
-        heat_df.loc[net_type,f'65536\nvs\n{col}'] = pearsonr(df_sub['65536'], df_sub[col])[0]
+        heat_df.loc[net_type,f'65536\nvs\n{col}'] = ef_.sig_correlation_of_dfs(df_sub['65536'], df_sub[col])
 
-ax = sns.heatmap(heat_df, cmap='RdBu', annot=True, fmt='.4f', center=0)
+ax = sns.heatmap(heat_df, cmap='RdBu', annot=True, fmt='.4f', center=0, cbar=True)
+ax.collections[0].colorbar.set_label("Correlation")
 plt.ylabel("Network types")
 plt.savefig(ENTROPY_RESULTS_DIR / "plots" / f"Correlations.png", dpi = 300, bbox_inches='tight')
+plt.close()

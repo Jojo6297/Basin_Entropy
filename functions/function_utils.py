@@ -228,14 +228,14 @@ class ExtraFunctions:
             return(len(intersection)/len(union))
 
 
-    def sig_correlation(self, x:list, y:list) -> float:
+    def sig_correlation(self, x:list, y:list, alpha=0.05) -> float:
         '''takes two lists, finds pearson and spearman correlation and keep the highest significant correlation of the two'''
         pear = pearsonr(x, y)
         spear = spearmanr(x, y)
 
-        if pear.pvalue >= 0.05 or spear.pvalue >= 0.05:
+        if pear.pvalue >= alpha or spear.pvalue >= alpha:
             corr = np.nan
-        elif (pear.pvalue < 0.05 and spear.pvalue < 0.05) and (pear.statistic < 0 and spear.statistic < 0):
+        elif (pear.pvalue < alpha and spear.pvalue < alpha) and (pear.statistic < 0 and spear.statistic < 0):
             corr = min(pear.statistic, spear.statistic)
         else:
             corr = max(pear.statistic, spear.statistic)
@@ -251,6 +251,22 @@ class ExtraFunctions:
         flat_df2 = [flat_df2[i] for i in range(len(flat_df2)) if i not in range(0,len(flat_df2),df2.shape[0]+1)]
 
         return self.sig_correlation(flat_df1, flat_df2)
+
+
+    def cross_corr(self, df1, df2, alpha=0.05):
+        '''takes two pandas dataframes, return max(pearson, spearman) significant correlation between the columns of both dfs and returns corr_df'''
+        corr_df = pd.DataFrame(index=df1.columns, columns=df2.columns, dtype=float)
+        for c1 in df1.columns:
+            for c2 in df2.columns:
+                x = df1[c1]
+                y = df2[c2]
+                mask = x.notna() & y.notna()
+                if mask.sum() < 3:  # not enough points to compute meaningfully
+                    corr_df.loc[c1, c2] = np.nan
+                    continue
+                corr_df.loc[c1, c2] = self.sig_correlation(x[mask], y[mask], alpha=alpha)
+        return corr_df
+
 
     def zigzag_sort(self, lst) -> list:
         ''' sorts the list [a,b,c,d,e,f,g] to [a,g,b,f,c,e,d] '''

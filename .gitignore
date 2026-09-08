@@ -27,6 +27,8 @@ diversity_results_uniqueattractors/
 #applications/
 data/
 results/
+results_old/
+results_individual_site/
 disease_distances/
 
 # ===== R SPECIFIC =====

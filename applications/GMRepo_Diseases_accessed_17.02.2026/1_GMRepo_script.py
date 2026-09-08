@@ -272,7 +272,7 @@ plt.close()
 
 
 
-## Scatter-plots
+'''## Scatter-plots
 col_dict = dict(row_colors)
 inv_col_dict = dict(zip(invalid_index, len(invalid_index)*['grey']))
 disease_color = col_dict | inv_col_dict
@@ -310,7 +310,7 @@ for metric in all_metrics:
     count += 1
 
     if entropy_norm:
-        break
+        break'''
 
 
 
@@ -323,11 +323,11 @@ count = 0
 for metric in all_metrics:
     fig, ax = plt.subplots()
     entropy_dict = {}
-    entropy_dict_med = {}
+    #entropy_dict_med = {}
     for k1, v1 in disease_all_diversities_dict.items():
         m_counts = v1[metric]
-        entropy_dict[k1] = (np.nanmean(m_counts), m_counts)
-        entropy_dict_med[k1] = (np.nanmedian(m_counts), m_counts)
+        entropy_dict[k1] = (np.nanmedian(m_counts), m_counts)
+        #entropy_dict_med[k1] = (np.nanmedian(m_counts), m_counts)
     sorted_diseases = sorted(entropy_dict.items(), key=lambda x: x[1][0], reverse=False)
 
     for n, a in enumerate(sorted_diseases):
@@ -344,7 +344,7 @@ for metric in all_metrics:
                          flierprops=dict(marker='o', markeredgecolor=disease_color[label],
                                           markersize=5, alpha=0.7))
 
-    ax.axvline(entropy_dict_med['1.Healthy'][0], color='grey', linestyle='--')
+    ax.axvline(entropy_dict['1.Healthy'][0], color='grey', linestyle='--')
 
     ax.set_yticks(range(len(sorted_diseases)))
     labels = [i[0].split('.')[1] for i in sorted_diseases]

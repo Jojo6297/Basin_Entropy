@@ -7,6 +7,7 @@ from pathlib import Path
 import seaborn as sns
 import re
 from matplotlib.patches import Patch
+from tqdm import tqdm
 from scipy.stats import pearsonr, spearmanr
 
 
@@ -31,20 +32,21 @@ all_metrics = ["Basin_entropy"
 taxa_list = ["kingdom","phylum","class","order","family","genus","species"]
 
 valid = {
-    'taxa':         taxa_list,
-    'entropy_norm': ['true', 'false']
+    'entropy_norm': ['true', 'false'],
+    'taxa':         taxa_list
 }
 
+# Should basin entropy measure be normalized or not?
+entropy_norm = sys.argv[1] if len(sys.argv) > 1 else 'false' #'true', 'false'
+
 # Select a taxa (entropy works the best for higher-mid levels: phylum)
-taxa = sys.argv[1] #'phylum', 'class'
+taxa = sys.argv[2] if len(sys.argv) > 2 else 'phylum' #'phylum', 'class'
 
 # Select the number of bootstrapping Reps
-reps = int(sys.argv[2]) # 5, 10
+reps = int(sys.argv[3]) if len(sys.argv) > 3 else 100 # 100, 500
 
-# Should basin entropy measure be normalized or not?
-entropy_norm = sys.argv[3] # true, false
 
-for arg, val in zip(['taxa', 'entropy_norm'], [taxa, entropy_norm]):
+for arg, val in zip(['entropy_norm', 'taxa'], [entropy_norm, taxa]):
     if val not in valid[arg]:
         raise ValueError(f"Invalid {arg}='{val}'. Choose from: {valid[arg]}")
 entropy_norm = entropy_norm == 'true'
@@ -233,21 +235,20 @@ matched_df = mapping_df[mapping_df['match_status'].isin(['matched', 'matched_pre
 # Filter abundance matrix to matched samples only
 abd_matched = abund_df[matched_df['abd_col'].tolist()]
 
-
-#groups = set(matched_df['group'])
 # Ordered
 groups = ['Healthy Baseline', 'Conditioning', 'Post-HSCT Disruption', 'FMT Recovery', 'Natural Recovery']
 groupspecific_sampleIDs = {i:matched_df.loc[matched_df['group'] == i,'abd_col'].tolist() for i in groups}
 abund_dfs = {k:abd_matched[v].loc[abd_matched.sum(axis=1) > 2, abd_matched.sum(axis=0) > 0] for k,v in groupspecific_sampleIDs.items()} #
 abund_dfs = {k:v for k,v in abund_dfs.items() if v.shape[1] >= 30}
 
+
 ## Downsample and create reps
-rand_num = 30 #min([v.shape[1] for k,v in abund_dfs.items()])
+rand_num = 30
 rand_abund_dfs = {}
-for name,df_temp in abund_dfs.items():
+for name,df_temp in tqdm(abund_dfs.items()):
     seed_abund_dfs = []
     for seed_num in range(reps):
-        seed = 42 + seed_num*(1009)
+        seed = 42 + seed_num*(107)
         rng = np.random.default_rng(seed)
         rand_k = rng.choice(df_temp.shape[1], size=rand_num, replace=False)    
         df_sub = df_temp[df_temp.columns[rand_k]]
@@ -294,7 +295,62 @@ for name,rand_dfs_list in rand_abund_dfs.items():
 main_df = pd.DataFrame(Treatment_phase_dict).T
 main_df.to_csv(RESULTS_DIR / f"AllDiversities_entropynormed.{entropy_norm}_taxa.{taxa}_reps.{reps}.csv")
 
-# Plot 1 (lines)
+
+## Plot 1
+Treatment_groups = {k:set([f'{k}_Rep{n+1}' for n in range(reps)]) for k in groups}
+
+paired = plt.get_cmap("Paired").colors
+light_colors = paired[0::2]
+dark_colors = paired[1::2]
+
+phases = list(Treatment_groups.keys())
+
+phase_colors = dict(
+    zip(phases, dark_colors[:len(Treatment_groups)])
+)
+
+n_phases = len(phases)
+
+# Min-max normalize each column
+df_norm = (main_df - main_df.min()) / (main_df.max() - main_df.min())
+
+# Add phase column
+def get_phase(site):
+    for phase, sites in Treatment_groups.items():
+        if site in sites:
+            return phase
+    return 'Unknown'
+
+df_norm['Phase'] = [get_phase(i) for i in df_norm.index]
+
+# Melt to long format for seaborn
+df_long = df_norm.melt(id_vars='Phase', var_name='Metric', value_name='Value')
+
+# Plot
+fig, ax = plt.subplots(figsize=(16, 5.5))
+
+ax = sns.boxplot(data=df_long, x='Metric', y='Value', hue='Phase',
+                palette=phase_colors, linewidth=1.5, fill=False, gap=.22,
+                flierprops={"marker": "o"},
+                medianprops={"linewidth": 3}
+                )
+
+ax.axvline(0.5, color=".3", dashes=(2, 2))
+ax.axvline(3.5, color=".3", dashes=(2, 2))
+ax.axvline(6.5, color=".3", dashes=(2, 2))
+ax.axvline(8.5, color=".3", dashes=(2, 2))
+
+ax.set_xlabel('Diversity metrics', fontsize=12)
+ax.set_ylabel('Min-Max normalized value', fontsize=12)
+ax.set_xticks(range(12))
+ax.set_xticklabels(ax.get_xticklabels(), rotation=20, ha='center', fontsize=10)
+ax.legend(title='Treatment phase', bbox_to_anchor=(1, 1), loc='upper left', fontsize=10)
+
+plt.savefig(RESULTS_DIR / f"Box_entropynormed.{entropy_norm}_taxa.{taxa}_reps.{reps}.png", dpi = 300, bbox_inches='tight')
+plt.close()
+
+
+'''# Plot 1 (lines)
 Treatment_groups = {k: set([f'{k}_Rep{n+1}' for n in range(reps)]) for k in groups}
 
 paired = plt.get_cmap("Paired").colors
@@ -370,60 +426,7 @@ plt.suptitle(f'Diversity trajectories across treatment phases - {taxa} level',
 plt.tight_layout()
 plt.savefig(RESULTS_DIR / f"Lines_entropynormed.{entropy_norm}_taxa.{taxa}_reps.{reps}.png",
             dpi=300, bbox_inches='tight')
-plt.close()
-
-
-## Plot 1
-Treatment_groups = {k:set([f'{k}_Rep{n+1}' for n in range(reps)]) for k in groups}
-
-paired = plt.get_cmap("Paired").colors
-light_colors = paired[0::2]
-dark_colors = paired[1::2]
-
-phases = list(Treatment_groups.keys())
-
-phase_colors = dict(
-    zip(phases, dark_colors[:len(Treatment_groups)])
-)
-
-n_phases = len(phases)
-
-# Min-max normalize each column
-df_norm = (main_df - main_df.min()) / (main_df.max() - main_df.min())
-
-# Add phase column
-def get_phase(site):
-    for phase, sites in Treatment_groups.items():
-        if site in sites:
-            return phase
-    return 'Unknown'
-
-df_norm['Phase'] = [get_phase(i) for i in df_norm.index]
-
-# Melt to long format for seaborn
-df_long = df_norm.melt(id_vars='Phase', var_name='Metric', value_name='Value')
-
-# Plot
-fig, ax = plt.subplots(figsize=(16, 5.5))
-
-ax = sns.boxplot(data=df_long, x='Metric', y='Value', hue='Phase',
-                palette=phase_colors, linewidth=1.5, fill=False, gap=.22,
-                flierprops={"marker": "o"},
-                )
-
-ax.axvline(0.5, color=".3", dashes=(2, 2))
-ax.axvline(3.5, color=".3", dashes=(2, 2))
-ax.axvline(6.5, color=".3", dashes=(2, 2))
-ax.axvline(8.5, color=".3", dashes=(2, 2))
-
-ax.set_xlabel('Diversity metrics', fontsize=12)
-ax.set_ylabel('Min-Max normalized value', fontsize=12)
-ax.set_xticks(range(12))
-ax.set_xticklabels(ax.get_xticklabels(), rotation=20, ha='center', fontsize=10)
-ax.legend(title='Treatment phase', bbox_to_anchor=(1, 1), loc='upper left', fontsize=10)
-
-plt.savefig(RESULTS_DIR / f"Box_entropynormed.{entropy_norm}_taxa.{taxa}_reps.{reps}.png", dpi = 300, bbox_inches='tight')
-plt.close()
+plt.close()'''
 
 
 ## Plot 2

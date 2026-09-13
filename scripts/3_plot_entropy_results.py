@@ -23,7 +23,7 @@ n_species = 16
 bf_ = BaseFunctions(n_species=n_species, tot_edges=None)
 ef_ = ExtraFunctions()
 
-network_types = ['ER', 'BA', 'WS', 'Regular', 'SBM', 'Spatial_RGG', 'Core_Periphery']
+network_types = ['ER', 'BA', 'WS', 'SBM']
 
 # Import entropy results
 files = natsorted(list(ENTROPY_RESULTS_DIR.glob("*.csv")))

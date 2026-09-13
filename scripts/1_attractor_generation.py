@@ -18,13 +18,13 @@ os.makedirs(ATTRACTOR_DIR, exist_ok=True)
 ## The script runs only for one instance -> Exp_num=0.
 ## This can be either converted to a loop from 0 to however many network repititions one has,
 ## or the script can be run parallely with <Exp_num> as an input argument for all the network repititions.
-Exp_num = int(sys.argv[1])
+Exp_num = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 n_species = 16
 
 bf_ = BaseFunctions(n_species=n_species, tot_edges=None)
 ef_ = ExtraFunctions()
 
-network_type = ['ER', 'BA', 'WS', 'Regular', 'SBM', 'Spatial_RGG', 'Core_Periphery']
+network_type = ['ER', 'BA', 'WS', 'SBM']
 
 files = natsorted(list(NETWORK_DIR.glob(f"{Exp_num}_Adjacency*.csv")))
 print(files)

@@ -54,31 +54,6 @@ for metric in metrics:
     NetwStats_concat = NetwStats_concat.loc[Metric_concat.index]
 
     # Plot 1
-    '''for num in range(len(Metric_concat.columns)):
-        rand_state_num = Metric_concat.columns[num]
-        
-        for net_type in network_types:
-            df1 = Metric_concat.loc[[i for i in Metric_concat.index if net_type in i],:]
-            df2 = NetwStats_concat.loc[[i for i in NetwStats_concat.index if net_type in i],:]
-
-            fig, axes = plt.subplots(2, 4, figsize=(4*5, 2*5))
-
-            for ax, col in zip(axes.flat, df2.columns):
-                corr = spearmanr(df1[rand_state_num], df2[col])
-                if corr[1] < 0.05:
-                    ax.scatter(df1[rand_state_num], df2[col], label=f'r: {corr[0]:.3f}', alpha=0.4)
-                else:
-                    ax.scatter(df1[rand_state_num], df2[col], label=f'r: ns', alpha=0.05, color='grey')
-                ax.set_xlabel(f'{metric}')
-                ax.set_ylabel(col)
-                ax.set_title(col)
-                ax.legend(loc='best')
-
-            plt.suptitle(f'Correlation between {metric} and network properties: Network type: {net_type}, N(Input final states): {rand_state_num}', y=.95, fontsize=14)
-            axes.flat[-1].set_visible(False)
-            plt.savefig(DIVERSITY_RESULTS_DIR / "plots" / f"spearman_{metric}_{net_type}_{rand_state_num}_corr.png", dpi = 300, bbox_inches='tight')
-            plt.close()'''
-
     for net_type in network_types:
         df1 = Metric_concat.loc[[i for i in Metric_concat.index if net_type in i],:]
         df2 = NetwStats_concat.loc[df1.index,:]

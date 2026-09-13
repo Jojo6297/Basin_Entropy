@@ -22,12 +22,12 @@ n_species = 16
 bf_ = BaseFunctions(n_species=n_species, tot_edges=None)
 ef_ = ExtraFunctions()
 
-network_types = ['ER', 'BA', 'WS', 'Regular', 'SBM', 'Spatial_RGG', 'Core_Periphery']
+network_types = ['ER', 'BA', 'WS', 'SBM']
 
 ## The script runs only for one instance -> network_num=0 => network_type=ER
 ## This can be either converted to a loop from 0 to 6,
 ## or the script can be run parallely with <network_num> as an input argument with sys.argv[1].
-network_num = int(sys.argv[1])
+network_num = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 network_type = network_types[network_num]
 
 files = natsorted(list(ATTRACTOR_DIR.glob(f'*_Attractors_N.{network_type}*.csv')))

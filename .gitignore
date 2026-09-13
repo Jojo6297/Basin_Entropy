@@ -11,6 +11,7 @@ credentials*
 *.ipynb
 *.tsv
 *.txt
+*.pdf
 *.xlsx
 *.RData
 *.rds

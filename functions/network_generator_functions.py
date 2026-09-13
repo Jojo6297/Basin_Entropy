@@ -4,7 +4,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-# =========================================================
+
 # CLASS 1: NETWORK GENERATION
 # =========================================================
 class SignedNetworkGenerator:
@@ -17,7 +17,6 @@ class SignedNetworkGenerator:
 
     # ---------------------------
     # Sign assignment (50/50)
-    # ---------------------------
     def assign_random_signs(self, G, seed):
         rng = np.random.default_rng(seed)
         edges = list(G.edges())
@@ -35,7 +34,6 @@ class SignedNetworkGenerator:
 
     # ---------------------------
     # Connectivity wrapper
-    # ---------------------------
     def _make_connected(self, generator_fn):
         for i in range(self.max_tries):
             seed = self.base_seed + i * self.seed_step
@@ -49,20 +47,18 @@ class SignedNetworkGenerator:
 
     # ---------------------------
     # Generators (NO signs yet)
-    # ---------------------------
     def _gen_er(self, seed):
-        return nx.erdos_renyi_graph(n=self.n, p=self.target_density, seed=seed)
+        n_edges = round( self.target_density * (self.n * (self.n - 1) / 2) )
+        return nx.gnm_random_graph(n=self.n, m=n_edges, seed=seed)
 
-    def _gen_ba(self, seed, m=3):
+    def _gen_ba(self, seed, m=3): #At n=16, m=3: 3*(16-3) = 39 edges -> density = 39/120 ~ 0.325
         return nx.barabasi_albert_graph(n=self.n, m=m, seed=seed)
 
-    def _gen_ws(self, seed, k=6, p=0.3):
+    def _gen_ws(self, seed, p=0.22):
+        k = round(self.target_density * (self.n - 1)) + 1
         return nx.watts_strogatz_graph(n=self.n, k=k, p=p, seed=seed)
 
-    def _gen_regular(self, seed, d=5):
-        return nx.random_regular_graph(d=d, n=self.n, seed=seed)
-
-    def _gen_sbm(self, seed, n_blocks=4, p_in=0.85, p_out=0.25):
+    def _gen_sbm(self, seed, n_blocks=3, p_in=0.85, p_out=0.15):
         sizes = [self.n // n_blocks] * n_blocks
         for i in range(self.n - sum(sizes)):
             sizes[i] += 1
@@ -84,62 +80,12 @@ class SignedNetworkGenerator:
         nx.set_node_attributes(G, block_map, "block")
         return G
 
-    def _gen_spatial(self, seed):
-        best_r, best_diff = None, None
-
-        for r in np.arange(0.15, 0.6, 0.01):
-            G_try = nx.random_geometric_graph(self.n, r, seed=seed)
-            diff = abs(nx.density(G_try) - self.target_density)
-
-            if best_diff is None or diff < best_diff:
-                best_diff, best_r = diff, r
-
-        G = nx.random_geometric_graph(self.n, best_r, seed=seed)
-        G.graph["radius_used"] = best_r
-        return G
-
-    def _gen_core_periphery(self, seed, core_size=5, p_core=0.95, p_periphery=0.15, p_core_periphery=0.55):
-        rng = np.random.default_rng(seed)
-
-        G = nx.Graph()
-        G.add_nodes_from(range(self.n))
-
-        core = list(range(core_size))
-        periphery = list(range(core_size, self.n))
-
-        for i in range(len(core)):
-            for j in range(i + 1, len(core)):
-                if rng.random() < p_core:
-                    G.add_edge(core[i], core[j])
-
-        for i in range(len(periphery)):
-            for j in range(i + 1, len(periphery)):
-                if rng.random() < p_periphery:
-                    G.add_edge(periphery[i], periphery[j])
-
-        for c in core:
-            for p in periphery:
-                if rng.random() < p_core_periphery:
-                    G.add_edge(c, p)
-
-        role_map = {
-            n: ("core" if n in core else "periphery")
-            for n in G.nodes()
-        }
-        nx.set_node_attributes(G, role_map, "role")
-
-        return G
-
-
     def build_all_networks(self):
         generators = {
             "ER": self._gen_er,
             "BA": self._gen_ba,
             "WS": self._gen_ws,
-            "Regular": self._gen_regular,
             "SBM": self._gen_sbm,
-            "Spatial_RGG": self._gen_spatial,
-            "Core_Periphery": self._gen_core_periphery,
         }
 
         networks = {}
@@ -158,67 +104,18 @@ class SignedNetworkGenerator:
 
         return networks, adjacency
 
-# =========================================================
+
 # CLASS 2: ANALYSIS + PLOTTING
 # =========================================================
 class NetworkAnalyzer:
 
     # ----------------------------------------------------------------------
-    # Unipartite nestedness (UNODF)
-    # ----------------------------------------------------------------------
-    def compute_unodf(self, G):
-        nodes = list(G.nodes())
-        A = nx.to_numpy_array(G, nodelist=nodes)
-        n = A.shape[0]
-
-        degrees = A.sum(axis=1)
-
-        total = 0.0
-
-        for i in range(n):
-            for j in range(i + 1, n):
-
-                # Equal-degree pairs do not contribute
-                if degrees[i] == degrees[j]:
-                    continue
-
-                # Skip zero-degree nodes
-                if degrees[i] == 0 or degrees[j] == 0:
-                    continue
-
-                shared = np.sum(
-                    (A[i] > 0) & (A[j] > 0)
-                )
-
-                total += shared / min(degrees[i], degrees[j])
-
-        # Normalize by ALL possible node pairs
-        unodf = total / (n * (n - 1) / 2)
-
-        return unodf * 100
-
-    # ----------------------------------------------------------------------
-    # Edge-wise shared partners: for each edge (u,v), count common neighbors.
-    # Reported as the MEAN over all edges (comparable across networks with
-    # different edge counts).
-    # ----------------------------------------------------------------------
-    def compute_mean_esp(self, G):
-        vals = [
-            len(set(G.neighbors(u)) & set(G.neighbors(v)))
-            for u, v in G.edges()
-        ]
-        return float(np.mean(vals)) if vals else 0.0
-
-    # ----------------------------------------------------------------------
-    # Compute all 7 statistics for a single network
-    # ----------------------------------------------------------------------
+    # Compute unsigned statistics for a single network
     def compute_stats(self, G):
         # Canonicalise edge order for reproducibility (Louvain)
         G = nx.Graph(sorted(G.edges(data=True)))
 
         degrees = np.array([d for _, d in G.degree()])
-
-        triangles = sum(nx.triangles(G).values()) // 3
         sum_sq_degree = int(np.sum(degrees ** 2))
 
         # Geodesic distance: sum of shortest path lengths over all unique pairs
@@ -226,6 +123,10 @@ class NetworkAnalyzer:
         sum_geodesic = sum(
             lengths[u][v] for u in lengths for v in lengths[u] if u < v
         )
+
+        triangles = sum(nx.triangles(G).values()) // 3
+
+        clustering = nx.average_clustering(G)
 
         assortativity = nx.degree_assortativity_coefficient(G)
         if np.isnan(assortativity):
@@ -235,18 +136,82 @@ class NetworkAnalyzer:
         modularity = nx.community.modularity(G, communities)
 
         return {
-            "Triangles": triangles,
             "Sum_Sq_Degree": sum_sq_degree,
             "Sum_Geodesic_Distance": sum_geodesic,
-            "Mean_Edgewise_Shared_Partners": self.compute_mean_esp(G),
-            "Nestedness_UNODF": self.compute_unodf(G),
-            "Assortativity": assortativity,
+            "Sum_Triangles": triangles,
+            "Avg_Clustering": clustering,
+            "Degree_Assortativity": assortativity,
             "Modularity_Louvain": modularity,
+        }
+
+    # ----------------------------------------------------------------------
+    # Signed degree: mean absolute difference between positive and negative degree across nodes.
+    def compute_signed_degree_asymmetry(self, G):
+        values = []
+
+        for node in G.nodes():
+            positive = sum( 1 for nbr in G.neighbors(node) if G[node][nbr].get("sign", 1) == 1 )
+            negative = sum( 1 for nbr in G.neighbors(node) if G[node][nbr].get("sign", 1) == -1 )
+            values.append(abs(positive - negative))
+
+        return float(np.mean(values)) if values else 0.0
+
+    # ----------------------------------------------------------------------
+    # Signed modularity: positive edges favor within-community links, negative edges favor between-community links.
+    def compute_signed_modularity(self, G):
+        if G.number_of_edges() == 0:
+            return 0.0
+
+        communities = nx.community.louvain_communities(G, seed=42)
+        community_id = {node: i for i, comm in enumerate(communities) for node in comm}
+
+        k_pos = {node: sum(1 for nbr in G.neighbors(node) if G[node][nbr].get("sign", 1) == 1) for node in G.nodes()}
+        k_neg = {node: sum(1 for nbr in G.neighbors(node) if G[node][nbr].get("sign", 1) == -1) for node in G.nodes()}
+
+        m_pos = sum(k_pos.values()) / 2
+        m_neg = sum(k_neg.values()) / 2
+
+        if m_pos == 0 or m_neg == 0:
+            return 0.0
+
+        q = 0.0
+        for u in G.nodes():
+            for v in G.nodes():
+                if community_id[u] != community_id[v]:
+                    continue
+
+                positive_term = (
+                    (1 if G.has_edge(u, v)
+                        and G[u][v].get("sign", 1) == 1 else 0)
+                    - (k_pos[u] * k_pos[v]) / (2 * m_pos)
+                )
+
+                negative_term = (
+                    (1 if G.has_edge(u, v)
+                        and G[u][v].get("sign", 1) == -1 else 0)
+                    - (k_neg[u] * k_neg[v]) / (2 * m_neg)
+                )
+
+                q += positive_term - negative_term
+
+        return q / (2 * (m_pos + m_neg))
+
+    # ----------------------------------------------------------------------
+    # Compute the signed statistics for a single network.
+    def compute_signed_stats(self, G):
+        # Canonicalise edge order
+        G = nx.Graph(sorted(G.edges(data=True)))
+
+        signed_clustering = nx.average_clustering(G, weight="sign")
+
+        return {
+            "Avg_Signed_Degree_Asymmetry": self.compute_signed_degree_asymmetry(G),
+            "Avg_Signed_Clustering": signed_clustering,
+            "Signed_Modularity_Louvain": self.compute_signed_modularity(G),
         }
 
     # ---------------------------
     # Plot
-    # ---------------------------
     def plot_signed_network(self, G, seed=42, title="Signed Network", layout="spring", ax=None, node_color_by=None):
         if ax is None:
             fig, ax = plt.subplots(figsize=(6, 6))

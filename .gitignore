@@ -24,6 +24,7 @@ entropy_results/
 entropy_results_normalized/
 diversity_results/
 diversity_results_uniqueattractors/
+plots/
 
 #applications/
 data/

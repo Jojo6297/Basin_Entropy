@@ -6,8 +6,22 @@ from natsort import natsorted
 
 from pathlib import Path
 
-# Parent directory
-ROOT = Path(__file__).resolve().parent.parent
+def is_interactive():
+    import __main__ as main
+    return not hasattr(main, '__file__')
+
+## Parent directory
+## &
+## The script runs only for one instance -> Exp_num=0.
+## This can be either converted to a loop from 0 to however many network repititions one has,
+## or the script can be run parallely with <Exp_num> as an input argument for all the network repititions.
+
+if is_interactive():
+    ROOT = Path(os.getcwd()).resolve().parent
+    Exp_num = 0
+else:
+    ROOT = Path(__file__).resolve().parent.parent
+    Exp_num = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 sys.path.insert(0, str(ROOT))
 
 from functions.function_utils import BaseFunctions, ExtraFunctions
@@ -15,10 +29,6 @@ from config import NETWORK_DIR, ATTRACTOR_DIR
 
 os.makedirs(ATTRACTOR_DIR, exist_ok=True)
 
-## The script runs only for one instance -> Exp_num=0.
-## This can be either converted to a loop from 0 to however many network repititions one has,
-## or the script can be run parallely with <Exp_num> as an input argument for all the network repititions.
-Exp_num = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 n_species = 16
 
 bf_ = BaseFunctions(n_species=n_species, tot_edges=None)

@@ -8,8 +8,21 @@ from pathlib import Path
 import random
 import seaborn as sns
 
-# Parent directory
-ROOT = Path(__file__).resolve().parent.parent
+def is_interactive():
+    import __main__ as main
+    return not hasattr(main, '__file__')
+
+## Parent directory
+## &
+## The script runs only for one instance -> network_num=0 => network_type=ER
+## This can be either converted to a loop from 0 to 6,
+## or the script can be run parallely with <network_num> as an input argument with sys.argv[1].
+if is_interactive():
+    ROOT = Path(os.getcwd()).resolve().parent
+    network_num = 0
+else:
+    ROOT = Path(__file__).resolve().parent.parent
+    network_num = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 sys.path.insert(0, str(ROOT))
 
 from functions.function_utils import BaseFunctions, ExtraFunctions
@@ -24,10 +37,6 @@ ef_ = ExtraFunctions()
 
 network_types = ['ER', 'BA', 'WS', 'SBM']
 
-## The script runs only for one instance -> network_num=0 => network_type=ER
-## This can be either converted to a loop from 0 to 6,
-## or the script can be run parallely with <network_num> as an input argument with sys.argv[1].
-network_num = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 network_type = network_types[network_num]
 
 files = natsorted(list(ATTRACTOR_DIR.glob(f'*_Attractors_N.{network_type}*.csv')))

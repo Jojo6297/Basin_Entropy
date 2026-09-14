@@ -6,8 +6,25 @@ import sys
 import os
 from pathlib import Path
 
-# Parent directory
-ROOT = Path(__file__).resolve().parent.parent
+def is_interactive():
+    import __main__ as main
+    return not hasattr(main, '__file__')
+
+## Parent directory
+## &
+## The script runs only for one instance -> Exp_num=0.
+## This can be either converted to a loop from 0 to however many network repititions one wants to create,
+## or the script can be run parallely with <Exp_num> and varying <SEED> as input arguments to create multiple networks.
+
+if is_interactive():
+    ROOT = Path(os.getcwd()).resolve().parent
+    Exp_num = 0
+    SEED = 42
+else:
+    ROOT = Path(__file__).resolve().parent.parent
+    Exp_num = int(sys.argv[1]) if len(sys.argv) > 1 else 0
+    SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 42
+
 sys.path.insert(0, str(ROOT))
 
 from functions.network_generator_functions import SignedNetworkGenerator, NetworkAnalyzer
@@ -15,12 +32,6 @@ from config import NETWORK_DIR
 
 os.makedirs(NETWORK_DIR, exist_ok=True)
 print(NETWORK_DIR)
-
-## The script runs only for one instance -> Exp_num=0.
-## This can be either converted to a loop from 0 to however many network repititions one wants to create,
-## or the script can be run parallely with <Exp_num> and varying <SEED> as input arguments to create multiple networks.
-Exp_num = int(sys.argv[1]) if len(sys.argv) > 1 else 0
-SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 42
 
 N_NODES = 16
 TARGET_DENSITY = 0.35

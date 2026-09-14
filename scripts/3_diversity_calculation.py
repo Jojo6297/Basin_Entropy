@@ -10,8 +10,21 @@ import random
 import seaborn as sns
 from tqdm import tqdm
 
+def is_interactive():
+    import __main__ as main
+    return not hasattr(main, '__file__')
+
 ## Parent directory
-ROOT = Path(__file__).resolve().parent.parent
+## &
+## The script runs only for one instance -> network_num=0 => network_type=ER
+## This can be either converted to a loop from 0 to 6,
+## or the script can be run parallely with <network_num> as an input argument.
+if is_interactive():
+    ROOT = Path(os.getcwd()).resolve().parent
+    network_num = 0
+else:
+    ROOT = Path(__file__).resolve().parent.parent
+    network_num = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 sys.path.insert(0, str(ROOT))
 
 from functions.diversity_metrics import DiversityMetricsCalculator
@@ -30,11 +43,6 @@ metrics = ["Alpha_q0", "Alpha_q1", "Alpha_q2"
 rand_states = [2**16, 2**14, 2**10, 2**6, 2**4]
 
 network_types = ['ER', 'BA', 'WS', 'SBM']
-
-## The script runs only for one instance -> network_num=0 => network_type=ER
-## This can be either converted to a loop from 0 to 6,
-## or the script can be run parallely with <network_num> as an input argument.
-network_num = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 network_type = network_types[network_num]
 
 files = natsorted(list(ATTRACTOR_DIR.glob(f"*_Attractors_N.{network_type}*.csv")))

@@ -14,7 +14,8 @@ def is_interactive():
 ## &
 ## The script runs only for one instance -> Exp_num=0.
 ## This can be either converted to a loop from 0 to however many network repititions one wants to create,
-## or the script can be run parallely with <Exp_num> and varying <SEED> as input arguments to create multiple networks.
+## or the script can be run parallely with <Exp_num> and varying <SEED> as input arguments 
+## to create multiple networks with sys.argv[1] and with sys.argv[2].
 
 if is_interactive():
     ROOT = Path(os.getcwd()).resolve().parent

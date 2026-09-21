@@ -15,7 +15,7 @@ def is_interactive():
 ## Parent directory
 ## &
 ## The script runs only for one instance -> network_num=0 => network_type=ER
-## This can be either converted to a loop from 0 to 6,
+## This can be either converted to a loop from 0 to 3,
 ## or the script can be run parallely with <network_num> as an input argument with sys.argv[1].
 if is_interactive():
     ROOT = Path(os.getcwd()).resolve().parent

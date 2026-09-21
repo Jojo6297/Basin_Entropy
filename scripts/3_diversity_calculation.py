@@ -17,8 +17,8 @@ def is_interactive():
 ## Parent directory
 ## &
 ## The script runs only for one instance -> network_num=0 => network_type=ER
-## This can be either converted to a loop from 0 to 6,
-## or the script can be run parallely with <network_num> as an input argument.
+## This can be either converted to a loop from 0 to 3,
+## or the script can be run parallely with <network_num> as an input argument with sys.argv[1].
 if is_interactive():
     ROOT = Path(os.getcwd()).resolve().parent
     network_num = 0
@@ -38,7 +38,10 @@ dmc_ = DiversityMetricsCalculator()
 
 metrics = ["Alpha_q0", "Alpha_q1", "Alpha_q2"
           ,"Gamma_q0", "Gamma_q1", "Gamma_q2"
-          ,"Beta_Jost_q1", "Beta_Whittaker_q0", "Baselga_bSOR"]
+          ,"Beta_Whittaker_q0", "Beta_Jost_q1"
+          #,"Beta_Sorensen"
+          , "Baselga_bSOR"
+          ]
 
 rand_states = [2**16, 2**14, 2**10, 2**6, 2**4]
 
@@ -71,13 +74,10 @@ for k_ in rand_states:
         diversity_dict["Gamma_q1"] = round(gamma["gamma_q1"], 6)
         diversity_dict["Gamma_q2"] = round(gamma["gamma_q2"], 6)
 
-        diversity_dict["Beta_Jost_q1"] = round(dmc_.jost_beta(abund_df, q=1), 6)
         diversity_dict["Beta_Whittaker_q0"] = round(dmc_.whittaker_beta(abund_df), 6)
-
-        baselga  = dmc_.baselga_multisite(abund_df)
-        diversity_dict["Baselga_bSOR"] = baselga["bSOR"]
-        #diversity_dict["Baselga_bSIM"] = baselga["bSIM"]
-        #diversity_dict["Baselga_bNES"] = baselga["bNES"]
+        diversity_dict["Beta_Jost_q1"] = round(dmc_.jost_beta(abund_df, q=1), 6)
+        #diversity_dict["Beta_Sorensen"] = round(dmc_.mean_pairwise_bsor(abund_df), 6)
+        diversity_dict["Baselga_bSOR"]  = round(dmc_.baselga_multisite_bSOR(abund_df), 6)
 
         diversitymetric_df.loc[name,:] = list(diversity_dict.values())
 

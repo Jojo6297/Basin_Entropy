@@ -14,7 +14,7 @@ def is_interactive():
 ## &
 ## The script runs only for one instance -> Exp_num=0.
 ## This can be either converted to a loop from 0 to however many network repititions one has,
-## or the script can be run parallely with <Exp_num> as an input argument for all the network repititions.
+## or the script can be run parallely with <Exp_num> as an input argument for all the network repititions with sys.argv[1].
 
 if is_interactive():
     ROOT = Path(os.getcwd()).resolve().parent

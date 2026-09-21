@@ -7,6 +7,9 @@ from itertools import *
 from scipy.stats import pearsonr, spearmanr
 from typing import List, Literal
 
+from math import comb
+from scipy.special import gammaln
+
 
 class BaseFunctions:
     """
@@ -155,22 +158,25 @@ class BaseFunctions:
             attractor_list (list): List of attractors for which basin entropy needs to be calculated.
 
         Returns:
-            float: Basin entropy
+            float: basin entropy
         """
-        unique_attractors = Counter([tuple(i) for i in attractor_list])
-        basin_sorted_unique_attractors = {k:v for k,v in sorted(unique_attractors.items(), key=lambda x:x[1], reverse=True)}
-        Attractor_info = pd.DataFrame(basin_sorted_unique_attractors.items(), columns = ['Attractor', 'Basin Size'])
-        Attractor_info['Basin Weight'] = Attractor_info['Basin Size'] / len(attractor_list)
+        counts = Counter(tuple(a) for a in attractor_list)
+        n = len(attractor_list)
+        if n == 0:
+            return 0.0
+        
+        x = np.array(list(counts.values()), dtype=int)
+        if len(x) <= 1:
+            return 0.0
 
-        if Attractor_info.shape[0] > 1:
-            basin_entropy = -np.sum(Attractor_info['Basin Weight'] * np.log(Attractor_info['Basin Weight']))
-        else:
-            basin_entropy = 0
+        # Observed basin entropy
+        p = x / n
+        H_obs = -np.sum(p * np.log(p))
+        
+        return float(H_obs)
 
-        return basin_entropy
 
-
-    def calculate_basin_entropy_normalized(self, attractor_list:list) -> float:
+    '''def calculate_basin_entropy_normalized(self, attractor_list:list) -> float:
             """
             Description: 
     
@@ -186,14 +192,159 @@ class BaseFunctions:
             Attractor_info['Basin Weight'] = Attractor_info['Basin Size'] / len(attractor_list)
     
             if Attractor_info.shape[0] > 1:
-                basin_entropy = (-np.sum(Attractor_info['Basin Weight'] * np.log(Attractor_info['Basin Weight']))) / (np.log(Attractor_info.shape[0]))
+                basin_entropy = np.exp(-np.sum(Attractor_info['Basin Weight'] * np.log(Attractor_info['Basin Weight']))) / (np.log(Attractor_info.shape[0]))
             else:
                 basin_entropy = 0
     
-            return basin_entropy
+            return basin_entropy'''
 
+    '''def calculate_basin_entropy_normalized(self, attractor_list: list, normalize_coverage: bool = False,
+                             target_coverage: float = None) -> float:
+        """
+        Parameters:
+            attractor_list (list):    list of attractors (each a tuple/list)
+            normalize_coverage (Boolean): if True, return coverage-standardized entropy
+            target_coverage:   C* to standardize at; if None, uses estimated coverage
+        Returns:
+            float: basin entropy (optionally coverage-standardized)
+        """
+        unique_attractors = Counter([tuple(i) for i in attractor_list])
+        basin_sorted = {k: v for k, v in sorted(unique_attractors.items(), key=lambda x: x[1], reverse=True)}
+        Attractor_info = pd.DataFrame(basin_sorted.items(), columns=['Attractor', 'Basin Size'])
+        n = len(attractor_list)
+        Attractor_info['Basin Weight'] = Attractor_info['Basin Size'] / n
 
+        if Attractor_info.shape[0] <= 1:
+            return 0.0
+
+        # Raw entropy
+        H = -np.sum(Attractor_info['Basin Weight'] * np.log(Attractor_info['Basin Weight']))
+
+        if not normalize_coverage:
+            return H
+
+        # ----------------------------------------------------------------
+        # Coverage-based normalization (Good-Turing estimate)
+        # ----------------------------------------------------------------
+        f1 = (Attractor_info['Basin Size'] == 1).sum()  # singletons
+        C_hat = 1 - (f1 / n)                             # estimated coverage
+
+        C_star = target_coverage if target_coverage is not None else C_hat
+
+        if C_hat <= 0 or C_hat >= 1 or C_star <= 0 or C_hat >= 1:
+            return H  # fallback if coverage estimate is degenerate
+
+        # Scale weights to target coverage C*
+        # Adjust singleton probability mass proportionally
+        weights = Attractor_info['Basin Weight'].values.copy()
         
+        if C_star < C_hat:
+            # Rarefy: scale down by coverage ratio
+            scale = C_star / C_hat
+            weights = weights * scale
+            # remaining mass 1-C_star is unobserved — contributes 0 to H
+        else:
+            # Extrapolate: redistribute unseen mass proportionally
+            scale = C_star / C_hat
+            weights = np.minimum(weights * scale, 1.0)
+            weights = weights / weights.sum()  # renormalize
+
+        # Entropy at C*
+        w = weights[weights > 0]
+        H_std = -np.sum(w * np.log(w))
+
+        return H_std'''
+
+
+    def log_comb(self, n, k):
+        if k < 0 or k > n:
+            return -np.inf
+        return gammaln(n + 1) - gammaln(k + 1) - gammaln(n - k + 1)
+
+
+    def calculate_basin_entropy_normalized(self, attractor_list: list, normalize_coverage: bool = False
+                                           , target_coverage: float = None, n_reps: int = 1000) -> float:
+        """
+        Parameters:
+            attractor_list (list):    list of attractors (each a tuple/list)
+            normalize_coverage (Boolean): if True, return coverage-standardized entropy
+            target_coverage:   C* to standardize at; if None, uses estimated coverage
+            n_reps: number of replicates in monte carlo simulation
+        Returns:
+            float: basin entropy (optionally coverage-standardized)
+        """
+        counts = Counter(tuple(a) for a in attractor_list)
+        n = len(attractor_list)
+        if n == 0:
+            return 0.0
+        
+        x = np.array(list(counts.values()), dtype=int)
+        if len(x) <= 1:
+            return 0.0
+
+        # Observed basin entropy
+        p = x / n
+        H_obs = -np.sum(p * np.log(p))
+        if not normalize_coverage:
+            return float(H_obs)
+
+        # Coverage estimation (Chao-Shen improved Good-Turing)
+        f1, f2 = np.sum(x == 1), np.sum(x == 2)
+        if f1 == 0:
+            C_hat = 1.0
+        elif f2 == 0:
+            C_hat = 1.0 - f1 / n
+        else:
+            C_hat = 1.0 - (f1 / n) * ((n - 1) * f1 / ((n - 1) * f1 + 2 * f2))
+        C_hat = float(np.clip(C_hat, 0.0, 1.0))
+
+        if target_coverage is None:
+            return float(H_obs)
+
+        C_star = float(target_coverage)
+        if C_star == 0:
+            return float(H_obs)
+        
+        if not (0 <= C_star <= 1):
+            raise ValueError("target_coverage must be in [0, 1].")
+
+        if C_star > C_hat: raise ValueError(f"target_coverage={C_star:.4f} > observed coverage={C_hat:.4f}. Extrapolation not supported.")
+
+        # Vectorized rarefied coverage function (log-space)
+        def coverage_rarefied(m):
+            if m == 0:
+                return 0.0
+            log_denom = self.log_comb(n, m)
+            n_minus_x = n - x
+
+            log_nums = np.where(n_minus_x >= m,
+                gammaln(n_minus_x + 1) - gammaln(np.maximum(n_minus_x - m, 0) + 1) - gammaln(m + 1), -np.inf)
+            
+            p_detect = np.where(n_minus_x >= m, 1.0 - np.exp(log_nums - log_denom), 1.0)
+
+            return float(np.sum((x / n) * p_detect))
+
+        # Find m* closest to C_star
+        m_values = np.arange(1, n + 1)
+        coverages = np.array([coverage_rarefied(m) for m in m_values])
+        m_star = int(m_values[np.argmin(np.abs(coverages - C_star))])
+
+        if m_star == n:
+            return float(H_obs)
+
+        # Monte Carlo rarefied entropy at m*
+        rng = np.random.default_rng(12345)
+        labels = np.repeat(np.arange(len(x)), x)
+        entropy_values = []
+        for _ in range(n_reps):
+            sampled = rng.choice(labels, size=m_star, replace=False)
+            q = np.bincount(sampled, minlength=len(x))
+            q = q[q > 0] / m_star
+            entropy_values.append(-np.sum(q * np.log(q)))
+
+        return float(np.mean(entropy_values))
+
+
 class ExtraFunctions:
     """
     Description: Extra functions used in the script.

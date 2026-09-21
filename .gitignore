@@ -16,14 +16,13 @@ credentials*
 *.RData
 *.rds
 *.h5
+*.md
 
 # ===== RESULTS (reproducible from code) =====
 networks/
 attractors/
 entropy_results/
-entropy_results_normalized/
 diversity_results/
-diversity_results_uniqueattractors/
 plots/
 
 #applications/

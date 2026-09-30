@@ -8,7 +8,6 @@ credentials*
 
 # ===== DATA FILES =====
 *.csv
-*.ipynb
 *.tsv
 *.txt
 *.pdf
@@ -17,6 +16,7 @@ credentials*
 *.rds
 *.h5
 *.md
+test.ipynb
 
 # ===== RESULTS (reproducible from code) =====
 networks/

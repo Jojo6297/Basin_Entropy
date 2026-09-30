@@ -404,6 +404,22 @@ class ExtraFunctions:
         return self.sig_correlation(flat_df1, flat_df2)
 
 
+    def sig_correlation_of_uppertri_dfs(self, df1, df2, alpha=0.05):
+        # Extract upper triangle indices
+        idx = np.triu_indices(df1.shape[0], k=1)
+        
+        v1 = df1.values[idx].astype(float)
+        v2 = df2.values[idx].astype(float)
+        
+        # Mask where either has nan
+        mask = ~(np.isnan(v1) | np.isnan(v2))
+        
+        if mask.sum() < 2:
+            return np.nan
+        
+        return self.sig_correlation(v1[mask], v2[mask])
+
+        
     def cross_corr(self, df1, df2, alpha=0.05):
         '''takes two pandas dataframes, return max(pearson, spearman) significant correlation between the columns of both dfs and returns corr_df'''
         corr_df = pd.DataFrame(index=df1.columns, columns=df2.columns, dtype=float)

@@ -30,7 +30,6 @@ data/
 results/
 results_old/
 results_individual_site/
-disease_distances/
 
 # ===== R SPECIFIC =====
 .Rhistory

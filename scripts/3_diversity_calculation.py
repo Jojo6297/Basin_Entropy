@@ -39,8 +39,7 @@ dmc_ = DiversityMetricsCalculator()
 metrics = ["Alpha_q0", "Alpha_q1", "Alpha_q2"
           ,"Gamma_q0", "Gamma_q1", "Gamma_q2"
           ,"Beta_Whittaker_q0", "Beta_Jost_q1"
-          #,"Beta_Sorensen"
-          , "Baselga_bSOR"
+          #, "Baselga_bSOR"
           ]
 
 rand_states = [2**16, 2**14, 2**10, 2**6, 2**4]
@@ -75,9 +74,10 @@ for k_ in rand_states:
         diversity_dict["Gamma_q2"] = round(gamma["gamma_q2"], 6)
 
         diversity_dict["Beta_Whittaker_q0"] = round(dmc_.whittaker_beta(abund_df), 6)
-        diversity_dict["Beta_Jost_q1"] = round(dmc_.jost_beta(abund_df, q=1), 6)
-        #diversity_dict["Beta_Sorensen"] = round(dmc_.mean_pairwise_bsor(abund_df), 6)
-        diversity_dict["Baselga_bSOR"]  = round(dmc_.baselga_multisite_bSOR(abund_df), 6)
+        diversity_dict["Beta_Jost_q1"] = round(dmc_.jost_beta_q1(abund_df), 6)
+        
+        ## Computational load too high
+        #diversity_dict["Baselga_bSOR"]  = round(dmc_.baselga_multisite_bSOR(abund_df), 6)
 
         diversitymetric_df.loc[name,:] = list(diversity_dict.values())
 

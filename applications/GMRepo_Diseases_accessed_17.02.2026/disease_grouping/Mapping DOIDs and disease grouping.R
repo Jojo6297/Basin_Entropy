@@ -3,18 +3,23 @@ library(DO.db)
 library(GOSemSim)
 library(dplyr)
 library(AnnotationDbi)
-
 library(textstem)
 
+library(ontologyIndex)
+
+
+# ## Map disease names to DOIDs
+# Load disease list
 diseases <- read.table("disease_list.txt")
 diseases <- diseases$V1
 diseases_split <- unlist(strsplit(diseases, "\\|"))
 
-manual_codes = read.table("disease_switch_terms.tsv", sep ='\t')
+manual_codes <- read.table(
+  "disease_switch_terms.tsv",
+  sep = "\t"
+)
 
-# ----------------------------
 # Clean normalize function
-# ----------------------------
 normalize_term <- function(x) {
   x <- tolower(x)
   x <- gsub("[[:punct:]]", " ", x)
@@ -24,34 +29,34 @@ normalize_term <- function(x) {
   x
 }
 
-# ----------------------------
-# Function specifically for cleaning synonyms
-# ----------------------------
+
+# Function for cleaning synonyms
 clean_synonyms <- function(syn_list) {
-  if(length(syn_list) == 0) return(character(0))
   
-  # Split each element by any commas or semicolons (if needed)
+  if (length(syn_list) == 0)
+    return(character(0))
+  
   syn_split <- unlist(strsplit(syn_list, "[,;]"))
   
-  # Clean each element
   cleaned <- sapply(syn_split, function(x) {
+    
     x <- tolower(x)
-    x <- gsub("\\b(exact|related)\\b", "", x)       # remove labels
-    x <- gsub("\\[.*?\\]", "", x)                   # remove bracketed codes
-    x <- gsub("\\bdoid\\s*\\d+\\b", "", x)          # remove DOIDs
-    x <- gsub("[[:punct:]]", " ", x)                # punctuation → space
-    x <- gsub("\\s+", " ", x)                       # normalize spaces
+    x <- gsub("\\b(exact|related)\\b", "", x)
+    x <- gsub("\\[.*?\\]", "", x)
+    x <- gsub("\\bdoid\\s*\\d+\\b", "", x)
+    x <- gsub("[[:punct:]]", " ", x)
+    x <- gsub("\\s+", " ", x)
+    
     trimws(x)
   })
   
-  # Remove empty strings and duplicates
   unique(cleaned[cleaned != ""])
 }
 
-# ----------------------------
+
 # Build DO dataframe
-# ----------------------------
 do_data <- lapply(as.list(DOTERM), function(x) {
+  
   data.frame(
     DOID = DOID(x),
     Term = Term(x),
@@ -62,20 +67,26 @@ do_data <- lapply(as.list(DOTERM), function(x) {
 
 do_df <- do.call(rbind, do_data)
 
-# Normalize Terms
+
+# Normalize terms and synonyms
 do_df$Term_norm <- normalize_term(do_df$Term)
 
-# Normalize Synonyms (fully cleaned + normalized)
-do_df$Synonym_norm <- lapply(do_df$Synonym, clean_synonyms)
+do_df$Synonym_norm <- lapply(
+  do_df$Synonym,
+  clean_synonyms
+)
 
-# ----------------------------
-# Optional: remove empty strings from Synonym_norm
-# ----------------------------
-do_df$Synonym_norm <- lapply(do_df$Synonym_norm, function(x) x[x != ""])
+do_df$Synonym_norm <- lapply(
+  do_df$Synonym_norm,
+  function(x) x[x != ""]
+)
 
-##########################################################
 
-non_disease_terms <- c("healthy", "burn")
+# ==========================================================
+# Function for DOID mapping
+non_disease_terms <- c(
+  "healthy")
+
 
 getDOID_hybrid <- function(disease_name, max_dist = 0.05) {
   
@@ -116,7 +127,8 @@ getDOID_hybrid <- function(disease_name, max_dist = 0.05) {
   return(data.frame(DOID = NA, Term = NA))
 }
 
-##########################################################
+
+
 # Preserve original row ID
 diseases_df <- data.frame(
   OriginalRow = seq_along(diseases),
@@ -138,6 +150,8 @@ split_df <- do.call(rbind,
 )
 
 
+
+# Apply manual disease replacements
 lookup <- setNames(manual_codes$V2, manual_codes$V1)
 
 split_df$Disease_Updated <- ifelse(
@@ -156,9 +170,8 @@ mapping_df <- do.call(rbind, mapping_results)
 split_df$DOID <- mapping_df$DOID
 split_df$DO_Term <- mapping_df$Term
 
-##########################################################
-# Merge Back to Original Rows
 
+# Merge Back to Original Rows
 final_summary <- split_df %>%
   group_by(OriginalRow) %>%
   summarise(
@@ -169,18 +182,89 @@ final_summary <- split_df %>%
     DO_IDs = paste(unique(na.omit(DOID)), collapse = " | ")
   )
 
-##########################################################
 
-# write.table(split_df,
-#             "disease_split_mapping.tsv",
-#             sep = "\t",
-#             row.names = FALSE,
-#             quote = FALSE)
 
-##########################################################
+# ## Disease grouping using DO ancestors
+# Load Disease Ontology
+do <- get_ontology(
+  "https://raw.githubusercontent.com/DiseaseOntology/HumanDiseaseOntology/main/src/ontology/doid.obo",
+  propagate_relationships = "is_a"
+)
 
-write.table(final_summary,
-            "disease_original_mapping_summary.tsv",
-            sep = "\t",
-            row.names = FALSE,
-            quote = FALSE)
+
+# Define broad disease groups
+groups <- c(
+  CellularProliferation = "DOID:14566",
+  Infectious = "DOID:0050117",
+  Neurological = "DOID:863",
+  Respiratory = "DOID:2945",
+  Metabolic = "DOID:0014667",
+  Genetic = "DOID:630",
+  Gastrointestinal = "DOID:77",
+  ImmuneSystem = "DOID:2914"
+)
+
+
+# # Check that DOIDs exist
+# summary_df$DO_IDs[2]
+# "DOID:235" %in% do$id
+
+# Assign disease group based on ancestors
+assign_group <- function(x) {
+  
+  if (is.na(x) || trimws(x) == "")
+    return("Other/Unclassified")
+  
+  # A row can contain multiple DOIDs
+  doids <- trimws(unlist(strsplit(x, "\\|")))
+  
+  doids <- doids[doids != "" & doids != "NA"]
+  
+  # Collect ancestors of all DOIDs
+  ancestors <- unique(
+    unlist(lapply(doids,function(id) {
+      if (!id %in% do$id)
+        return(character(0))
+      do$ancestors[[id]]
+      }))
+    )
+  
+  
+  # Find matching broad groups
+  matched <- names(groups)[
+    groups %in% ancestors
+  ]
+  
+  
+  if (length(matched) == 0)
+    return("Other/Unclassified")
+  
+  paste(matched,collapse = ";")
+}
+
+
+
+# Add disease groups
+final_summary$DiseaseGroup <- sapply(
+  final_summary$DO_IDs,
+  assign_group
+)
+
+# Inspect results
+table(final_summary$DiseaseGroup)
+
+head(final_summary[,c("OriginalString","DO_IDs","DiseaseGroup")])
+
+
+# Save final output
+write.table(
+  final_summary[,c("OriginalString","DO_Terms","DO_IDs","DiseaseGroup")]
+  ,"disease_groups.tsv",sep = "\t",row.names = FALSE,quote = FALSE
+  )
+
+
+# ==========================================================
+# Save session information
+sink("session_info.txt")
+sessionInfo()
+sink()

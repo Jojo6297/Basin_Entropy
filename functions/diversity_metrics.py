@@ -9,20 +9,24 @@ class DiversityMetricsCalculator:
     """
     Study-Level Diversity Metrics
     ===========================================================
-    Calculates 7 diversity measures on a per-study basis from a taxon-by-sample abundance table/attractor table.
+    Calculates 9 diversity measures on a per-study basis from a taxon-by-sample abundance table/attractor table.
 
     Metrics computed
     ----------------
-    Alpha (one value per study = mean across samples):
-    1.  q0D - Hill q=0  (Species Richness)
-    2.  q1D - Hill q=1  (Shannon Effective Diversity)
-    3.  q2D - Hill q=2  (Simpson Effective Diversity)
+    Alpha (per-sample alpha):
+        1.  q0D - Hill q=0  (Species Richness)
+        2.  q1D - Hill q=1  (Shannon Effective Diversity)
+        3.  q2D - Hill q=2  (Simpson Effective Diversity)
 
+    Gamma (pooled samples):
+        4.  q0D - Hill q=0  (Pooled Species Richness)
+        5.  q1D - Hill q=1  (Pooled Shannon Effective Diversity)
+        6.  q2D - Hill q=2  (Pooled Simpson Effective Diversity)
+    
     Beta (one value per study):
-    4.  Whittaker_b - Whittaker multiplicative beta (S_T / mean_Si) - 1 / (N - 1)
-    5.  Jost_beta   - Multiplicative beta (gamma / mean_alpha), Hill q=1
-    6.  Sorenson_b - (Si + Sj - 2*a) / (Si + Sj)
-    7.  Baselga_MultisiteSor - (sum_Si - S_T) / sum_Si
+        7.  Whittaker_b - Whittaker multiplicative beta q=0
+        8.  Jost_beta   - Multiplicative beta diversity for q=1
+        9.  Baselga_MultisiteSor - Multisite Sorensen
     """
 
     def __init__(self):
@@ -53,7 +57,7 @@ class DiversityMetricsCalculator:
         p = p[p > 0]
         if len(p) == 0:
             return 0.0
-        H = -np.sum(p * np.log(p + 1e-12))
+        H = -np.sum(p * np.log(p))
         return math.exp(H)
 
 
@@ -61,7 +65,7 @@ class DiversityMetricsCalculator:
         """
         Simpson effective diversity: 1 / sum(p^2).  Returns 0 if all p=0.
         So sum(p^2) is large when one taxon dominates, and small when abundances are spread evenly. Taking the reciprocal flips this: high dominance → low diversity.
-        The output number tells how many taxa's dominate.
+        The output is the effective number of equally abundant taxa represented by the community's Simpson concentration.
         """
         p = p[p > 0]
         if len(p) == 0:
@@ -89,6 +93,15 @@ class DiversityMetricsCalculator:
         Compute gamma diversity from the pooled community (sum across samples, then renormalise to relative abundance).
         Returns Hill q=0, 1, 2.
         """
+
+        df = df.loc[:, df.sum(axis=0) > 0]
+        if df.shape[1] == 0:
+            return {
+                "gamma_q0": np.nan,
+                "gamma_q1": np.nan,
+                "gamma_q2": np.nan,
+            }
+
         pooled = df.sum(axis=1)          # sum counts/abundances across samples
         p = self.to_relative(pooled)
         return {
@@ -103,11 +116,8 @@ class DiversityMetricsCalculator:
     def whittaker_beta(self, df: pd.DataFrame) -> float:
         """
         Whittaker (1960) multiplicative beta: S_T / mean(S_i).
-        Harrison et al. (1992) (beta_w - 1 / N - 1)
         Presence/absence version (q=0).
         """
-        # per-sample richness
-        n_samples = df.shape[1]
 
         si = [(df[c] > 0).sum() for c in df.columns]
         mean_si = np.mean(si)
@@ -116,58 +126,88 @@ class DiversityMetricsCalculator:
             return float("nan")
 
         beta_w = s_total / mean_si
-        return beta_w #(beta_w - 1) / (n_samples - 1)
+        return beta_w
 
-
-    def jost_beta(self, df: pd.DataFrame, q: int = 1) -> float:
-            """
-            Jost (2007) multiplicative beta: gamma / mean_alpha.
-            Computed for the requested Hill order q (default q=1).
-            Interpretation: effective number of distinct communities within the study.
-            """
-            alpha_fn = {0: self.hill_q0, 1: self.hill_q1, 2: self.hill_q2}[q]
-            gamma_fn  = {0: self.hill_q0, 1: self.hill_q1, 2: self.hill_q2}[q]
-
-            alphas = [alpha_fn(self.to_relative(df[c])) for c in df.columns]
-            mean_alpha = np.mean(alphas)
-
-            if mean_alpha == 0:
-                return float("nan")
-
-            pooled = df.sum(axis=1)
-            gamma  = gamma_fn(self.to_relative(pooled))
-            return gamma / mean_alpha
-
-    def mean_pairwise_bsor(self, df: pd.DataFrame) -> float:
-            pa = (df > 0).astype(int)
-            samples = pa.columns.tolist()
-            vals = []
-            for i, j in combinations(samples, 2):
-                si = pa[i].sum()
-                sj = pa[j].sum()
-                a = (pa[i] & pa[j]).sum()
-                bsor = (si + sj - 2*a) / (si + sj) if (si + sj) > 0 else np.nan
-                vals.append(bsor)
-            return np.nanmean(vals)
-
-    def baselga_multisite_bSOR(self, df: pd.DataFrame) -> float:
+    def jost_beta_q1(self, df: pd.DataFrame) -> float:
         """
-        Baselga (2010) multi-site beta partitioning.
-        Uses presence/absence across samples (sites).
-        bSOR = (sum_Si - S_T) / sum_Si          [total dissimilarity, 0-1]
-        Reference: Baselga (2010) Global Ecol. Biogeogr. 19:134-143, eqs 7-9.
-        """
-        # Binary presence/absence matrix: taxa × samples
-        pa = (df > 0).astype(int)
-        samples = pa.columns.tolist()
+        Jost (2007) multiplicative beta diversity for Hill q=1.
+        For equally weighted communities:
+            beta = gamma / alpha
+        where alpha is the exponential of the mean Shannon entropy across samples, 
+        and gamma is the Shannon effective diversity of the pooled community.
 
-        # Per-sample richness
-        S_i = [pa[c].sum() for c in samples]
-        sum_Si = sum(S_i)
-        if sum_Si == 0:
+        Returns:
+            float: Jost beta diversity (effective number of distinct communities).
+        """
+        # Keep only non-empty samples
+        df = df.loc[:, df.sum(axis=0) > 0]
+        if df.shape[1] < 1:
+            return np.nan
+        
+        # Relative abundance within each sample
+        p_samples = [self.to_relative(df[c]) for c in df.columns]
+
+        # Shannon entropy of each sample
+        H_alpha = []
+        for p in p_samples:
+            p = p[p > 0]
+            if len(p) == 0:
+                H_alpha.append(0.0)
+            else:
+                H_alpha.append(-np.sum(p * np.log(p)))
+
+        # Jost alpha diversity:
+        # exp(mean Shannon entropy), i.e. geometric mean of q=1 diversity
+        D_alpha = math.exp(np.mean(H_alpha))
+
+        if D_alpha == 0:
             return float("nan")
 
-        # Gamma richness
-        S_T = (pa.sum(axis=1) > 0).sum()
+        # Gamma diversity:
+        # equally weighted pooled relative-abundance distribution
+        pooled_p = np.mean(np.column_stack(p_samples), axis=1)
 
-        return (sum_Si - S_T) / sum_Si
+        pooled_p = pooled_p[pooled_p > 0]
+        H_gamma = -np.sum(pooled_p * np.log(pooled_p + 1e-12))
+        D_gamma = math.exp(H_gamma)
+
+        return D_gamma / D_alpha
+
+    def baselga_multisite_sorensen(self, df: pd.DataFrame) -> float:
+        """
+        Baselga, A. (2010). Partitioning the turnover and nestedness components of beta diversity. Global Ecology and Biogeography, 19, 134-143. Equation (5).
+        Parameters:
+                    df: pd.DataFrame Rows = taxa/species 
+        Returns:
+                    float: Baselga multisite Sørensen dissimilarity (beta_SOR), ranging from 0 to 1.
+        """
+        # Convert abundances to presence/absence
+        presence = df.to_numpy() > 0
+        n_sites = presence.shape[1]
+
+        if n_sites < 2:
+            return float("nan")
+
+        # Richness of each site and total richness
+        site_richness = presence.sum(axis=0)
+        total_richness = presence.any(axis=1).sum()
+
+        # Multisite equivalent of a
+        a = site_richness.sum() - total_richness
+
+        # Sum of the pairwise matching components
+        bc = 0.0
+
+        for i in range(n_sites):
+            for j in range(i + 1, n_sites):
+                b_ij = np.sum(presence[:, i] & ~presence[:, j])
+                b_ji = np.sum(presence[:, j] & ~presence[:, i])
+
+                bc += min(b_ij, b_ji) + max(b_ij, b_ji)
+
+        denominator = 2 * a + bc
+
+        if denominator == 0:
+            return 0.0
+
+        return bc / denominator

@@ -14,7 +14,7 @@ do
 	#nohup python -u /home/.../scripts/1_attractor_generation.py ${num} > nohup.out &
 
 	## Entropy calculation
-	## 0 - 3, true/false
+	## 0 - 3
 	#nohup python -u /home/.../scripts/2_entropy_calculation.py ${num} > nohup.out &
 
 	## Diversity calculation
@@ -22,6 +22,6 @@ do
 	#nohup python -u /home/.../scripts/3_diversity_calculation.py ${num} > nohup.out &
 
 	## Plotting entropy - attractor relation
-	## 0 - 3, true/false
+	## 0 - 3
 	#nohup python -u /home/.../scripts/4_entropy_attractor_relations.py ${num} > nohup.out &
 done

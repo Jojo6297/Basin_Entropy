@@ -17,6 +17,7 @@ credentials*
 *.h5
 *.md
 test.ipynb
+*.pptx
 
 # ===== RESULTS (reproducible from code) =====
 networks/
@@ -24,6 +25,7 @@ attractors/
 entropy_results/
 diversity_results/
 plots/
+manuscript_figures/
 
 #applications/
 data/

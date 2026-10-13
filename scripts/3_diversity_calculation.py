@@ -77,7 +77,7 @@ for k_ in rand_states:
         diversity_dict["Beta_Jost_q1"] = round(dmc_.jost_beta_q1(abund_df), 6)
         
         ## Computational load too high
-        #diversity_dict["Baselga_bSOR"]  = round(dmc_.baselga_multisite_bSOR(abund_df), 6)
+        #diversity_dict["Baselga_bSOR"]  = round(dmc_.baselga_multisite_sorensen(abund_df), 6)
 
         diversitymetric_df.loc[name,:] = list(diversity_dict.values())
 

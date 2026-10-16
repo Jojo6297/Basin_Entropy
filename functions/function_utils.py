@@ -298,78 +298,51 @@ class ExtraFunctions:
         else:
             return(len(intersection)/len(union))
 
-
     def sig_correlation(self, x:list, y:list, alpha=0.05) -> float:
-        '''takes two lists, finds pearson and spearman correlation and keep the highest significant correlation of the two'''
-        pear = pearsonr(x, y)
+        ''' returns spearman corr when significant '''
+        x = np.asarray(x, dtype=float)
+        y = np.asarray(y, dtype=float)
+
+        # drop pairs with NaN/inf
+        mask = np.isfinite(x) & np.isfinite(y)
+        x, y = x[mask], y[mask]
+
+        # correlation is undefined for too few points or constant input
+        if len(x) < 3 or np.ptp(x) == 0 or np.ptp(y) == 0:
+            return np.nan
+
         spear = spearmanr(x, y)
+        return spear.statistic if spear.pvalue < alpha else np.nan
 
-        if pear.pvalue >= alpha or spear.pvalue >= alpha:
-            corr = np.nan
-        elif (pear.pvalue < alpha and spear.pvalue < alpha) and (pear.statistic < 0 and spear.statistic < 0):
-            corr = min(pear.statistic, spear.statistic)
-        else:
-            corr = max(pear.statistic, spear.statistic)
+    def sig_correlation_of_uppertri_dfs(self, df1, df2):
+        ''' Correlation of 2 dataframes uppertriangles '''
+        assert df1.index.equals(df2.index) and df1.columns.equals(df2.columns)
 
-        return corr
-    
-
-    def sig_correlation_of_dfs(self, df1, df2) -> float:
-        '''takes two pandas dataframes, finds pearson and spearman correlation and keep the highest significant correlation of the two'''
-        flat_df1 = df1.values.flatten()
-        flat_df1 = [flat_df1[i] for i in range(len(flat_df1)) if i not in range(0,len(flat_df1),df1.shape[0]+1)]
-        flat_df2 = df2.values.flatten()
-        flat_df2 = [flat_df2[i] for i in range(len(flat_df2)) if i not in range(0,len(flat_df2),df2.shape[0]+1)]
-
-        return self.sig_correlation(flat_df1, flat_df2)
-
-
-    def sig_correlation_of_uppertri_dfs(self, df1, df2, alpha=0.05):
-        # Extract upper triangle indices
         idx = np.triu_indices(df1.shape[0], k=1)
-        
         v1 = df1.values[idx].astype(float)
         v2 = df2.values[idx].astype(float)
-        
-        # Mask where either has nan
-        mask = ~(np.isnan(v1) | np.isnan(v2))
-        
-        if mask.sum() < 2:
-            return np.nan
-        
-        return self.sig_correlation(v1[mask], v2[mask])
+        return self.sig_correlation(v1, v2)
 
-        
-    def cross_corr(self, df1, df2, alpha=0.05):
-        '''takes two pandas dataframes, return max(pearson, spearman) significant correlation between the columns of both dfs and returns corr_df'''
+    def sig_correlation_of_dfs(self, df1, df2) -> float:
+        ''' Correlation of 2 dataframes with the same indexes and columns '''
+        assert df1.index.equals(df2.index) and df1.columns.equals(df2.columns)
+
+        off_diag = ~np.eye(df1.shape[0], dtype=bool)
+        v1 = df1.values[off_diag].astype(float)
+        v2 = df2.values[off_diag].astype(float)
+        return self.sig_correlation(v1, v2)
+
+    def cross_corr(self, df1, df2):
+        '''takes two pandas dataframes, return significant correlation between the columns of both dfs and returns corr_df'''
+        df2 = df2.loc[df1.index]
+
         corr_df = pd.DataFrame(index=df1.columns, columns=df2.columns, dtype=float)
         for c1 in df1.columns:
             for c2 in df2.columns:
                 x = df1[c1]
                 y = df2[c2]
-                mask = x.notna() & y.notna()
-                if mask.sum() < 3:  # not enough points to compute meaningfully
-                    corr_df.loc[c1, c2] = np.nan
-                    continue
-                corr_df.loc[c1, c2] = self.sig_correlation(x[mask], y[mask], alpha=alpha)
+                corr_df.loc[c1, c2] = self.sig_correlation(x, y)
         return corr_df
-
-
-    def zigzag_sort(self, lst) -> list:
-        ''' sorts the list [a,b,c,d,e,f,g] to [a,g,b,f,c,e,d] '''
-        result = []
-        left, right = 0, len(lst) - 1
-        
-        while left <= right:
-            if left == right:
-                result.append(lst[left])
-            else:
-                result.append(lst[left])
-                result.append(lst[right])
-            left += 1
-            right -= 1
-        
-        return result
     
 
     def convert_unsigned_network_to_edgelist(self, unsigned_adj:np.array) -> tuple:

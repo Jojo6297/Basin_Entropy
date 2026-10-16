@@ -7,11 +7,9 @@ config.py
 credentials*
 
 # ===== DATA FILES =====
-*.csv
 *.tsv
 *.txt
 *.pdf
-*.xlsx
 *.RData
 *.rds
 *.h5
@@ -19,19 +17,17 @@ credentials*
 test.ipynb
 *.pptx
 
-# ===== RESULTS (reproducible from code) =====
+# ===== folders (reproducible from code) =====
 networks/
 attractors/
 entropy_results/
 diversity_results/
 plots/
-manuscript_figures/
 
 #applications/
 data/
 results/
 results_old/
-results_individual_site/
 
 # ===== R SPECIFIC =====
 .Rhistory

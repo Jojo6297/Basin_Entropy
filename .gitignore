@@ -7,8 +7,9 @@ config.py
 credentials*
 
 # ===== DATA FILES =====
-*.tsv
-*.txt
+#*.tsv
+disease_groups.tsv
+#*.txt
 *.pdf
 *.RData
 *.rds

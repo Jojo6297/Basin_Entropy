@@ -16,6 +16,7 @@ disease_groups.tsv
 *.h5
 *.md
 test.ipynb
+test1.ipynb
 *.pptx
 
 # ===== folders (reproducible from code) =====
@@ -29,6 +30,7 @@ plots/
 data/
 results/
 results_old/
+results_test/
 
 # ===== R SPECIFIC =====
 .Rhistory
